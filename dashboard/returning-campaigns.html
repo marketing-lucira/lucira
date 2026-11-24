@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lucira — Campaign-wise Returning Users</title>
+<style>
+  :root{--bg:#faf9f6;--panel:#fff;--line:#e4e1da;--fg:#1c1b18;--muted:#6f6b62;--ok:#1a7f4e;--bad:#b4231f;--accent:#2b2a27}
+  *{box-sizing:border-box}
+  body{margin:0;padding:24px;background:var(--bg);color:var(--fg);font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif}
+  h1{font-weight:600;font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 2px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;margin-top:16px}
+  .note{font-size:12px;color:var(--muted);margin:0 0 12px}
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+  th{position:sticky;top:0;background:var(--panel);text-align:right;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th:first-child,td:first-child,th.l,td.l{text-align:left}
+  td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;vertical-align:top}
+  td.l{max-width:340px;overflow:hidden;text-overflow:ellipsis}
+  tr.tot td{font-weight:600;border-bottom:2px solid var(--accent)}
+  tr.grp{cursor:pointer}
+  tr.grp td{font-weight:600;background:#f4f2ec}
+  tr.sub td:first-child{padding-left:26px;color:var(--muted)}
+  .pd{font-size:10px;color:var(--muted);font-weight:400}
+  .up{color:var(--ok)}.down{color:var(--bad)}.flat{color:var(--muted)}
+  .cav{border-left:3px solid #c9a227;padding:2px 0 2px 10px;margin:6px 0;font-size:12px;color:var(--muted)}
+  .cav b{color:var(--fg)}
+  .dl{float:right;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer}
+  .dl:hover{color:var(--fg)}
+</style>
+</head>
+<body>
+<h1>Lucira — Campaign-wise Returning Users</h1>
+<p class="sub" id="period"></p>
+<p class="sub">GA4 property 478308692 (lucirajewelry.com) · ₹ INR · IST · Static snapshot generated <span id="gen"></span> — numbers do not auto-refresh.</p>
+
+<div class="card">
+  <h2 style="font-size:16px;margin:0 0 4px">Campaigns bringing users back <button class="dl" id="csv">&#11015; CSV</button></h2>
+  <p class="note">Session campaigns on Google, Meta (Facebook/Instagram), Criteo and RTB sources, returning users only, <b>TOF campaigns excluded</b>. Main number = per-day average over the 30-day period; the small line under it is the period total. First row is the grand total; Google / Criteo / Meta / RTB rows are platform totals — click to expand their campaigns. Spend is Meta Ads only (Google, Criteo and RTB spend not connected). ROAS = GA4 returning revenue ÷ spend. Deals = Zoho CRM deals matched by the deal's UTM_Campaign (all sources and user types).</p>
+  <div class="scroll"><table id="t">
+    <thead><tr><th class="l">Campaign</th><th class="l">Source / Medium</th><th>Ret. users</th><th>Δ%</th><th>Sessions</th><th>Eng. %</th><th>Prod. views</th><th>ATC</th><th>Checkout</th><th>Add payment</th><th>Deals</th><th>Purch.</th><th>Revenue ₹</th><th>Spend ₹</th><th>ROAS</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table></div>
+  <p class="note" style="margin-top:10px">Platform totals sum their campaign rows (top 100 of 233 by returning users), so a user who returned via more than one campaign counts in each. Checkout / Add payment are event counts for returning users.</p>
+</div>
+
+<div class="card">
+  <h2 style="font-size:16px;margin:0 0 4px">Read this before quoting numbers</h2>
+  <div class="cav"><b>"Returning user" is GA4's definition</b> — the same browser/device coming back. Not a repeat purchaser; cross-device and cleared-cookie returns count as new.</div>
+  <div class="cav"><b>Add to Cart broke comparability on 01-Oct-2026</b> (phone-number gate after ATC). This period spans the change.</div>
+  <div class="cav"><b>GA4 purchase capture under-counts</b> — use Shopify/CRM for reconciliation-grade revenue.</div>
+  <div class="cav"><b>Deals count every Zoho CRM deal</b> whose UTM_Campaign matches the campaign name — all sources and user types, not just returning web users.</div>
+  <div class="cav"><b>Static snapshot.</b> For live, filterable data use the Claude dashboard.</div>
+</div>
+
+<script src="returning_campaigns_data.js"></script>
+<script>
+(function(){
+  var D = window.RC_DATA, DAYS = D.days;
+  var nf0 = new Intl.NumberFormat('en-IN',{maximumFractionDigits:0});
+  var nf1 = new Intl.NumberFormat('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1});
+  function fmtD(iso){var m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];var p=iso.split('-');return p[2]+'-'+m[+p[1]-1]+'-'+p[0];}
+  document.getElementById('period').textContent='Period: '+fmtD(D.start)+' to '+fmtD(D.end)+' ('+DAYS+' days) · compared with '+fmtD(D.prev_start)+' to '+fmtD(D.prev_end);
+  document.getElementById('gen').textContent=D.generated;
+  var open={};
+  function cell(v, inr, pdable){
+    var td=document.createElement('td');
+    if(v===null||v===undefined){td.textContent='—';return td;}
+    if(pdable&&DAYS>1){
+      var pd=v/DAYS;
+      td.textContent=(inr?'₹'+nf0.format(Math.round(pd)):nf1.format(Math.round(pd*10)/10));
+      var s=document.createElement('div');s.className='pd';s.textContent='Total: '+(inr?'₹':'')+nf0.format(v);td.appendChild(s);
+    } else td.textContent=(inr?'₹':'')+nf0.format(v);
+    return td;
+  }
+  function chgTd(u,p){
+    var td=document.createElement('td');
+    if(!p){td.textContent='no base';td.className='flat';return td;}
+    var d=Math.round((u-p)/p*1000)/10;
+    td.textContent=(d>0?'+':'')+nf1.format(d)+'%';
+    td.className=d>0.05?'up':(d<-0.05?'down':'flat');
+    return td;
+  }
+  function pctTd(es,s){var td=document.createElement('td');td.textContent=s?nf1.format(es/s*100)+'%':'—';return td;}
+  function roasTd(rev,sp){var td=document.createElement('td');td.textContent=sp?(Math.round(rev/sp*100)/100).toFixed(2)+'×':'—';return td;}
+  function row(label, sm, o, cls, click){
+    var tr=document.createElement('tr');if(cls)tr.className=cls;
+    var t1=document.createElement('td');t1.className='l';t1.textContent=label;tr.appendChild(t1);
+    var t2=document.createElement('td');t2.className='l';t2.textContent=sm;tr.appendChild(t2);
+    tr.appendChild(cell(o.u,false,true));
+    tr.appendChild(chgTd(o.u,o.p));
+    tr.appendChild(cell(o.s,false,true));
+    tr.appendChild(pctTd(o.es,o.s));
+    tr.appendChild(cell(o.pv,false,true));
+    tr.appendChild(cell(o.atc,false,true));
+    tr.appendChild(cell(o.co,false,true));
+    tr.appendChild(cell(o.pay,false,true));
+    tr.appendChild(cell(o.dl,false,true));
+    tr.appendChild(cell(o.pur,false,true));
+    tr.appendChild(cell(o.rev,true,true));
+    tr.appendChild(o.sp?cell(o.sp,true,true):cell(null));
+    tr.appendChild(roasTd(o.rev,o.sp));
+    if(click)tr.addEventListener('click',click);
+    return tr;
+  }
+  function rObj(r){return {u:r[3],p:r[4],s:r[5],es:r[6],pv:r[7],atc:r[8],co:r[9],pay:r[10],dl:r[11],pur:r[12],rev:r[13],sp:r[14]};}
+  function render(){
+    var tb=document.getElementById('tb');tb.textContent='';
+    var g=D.groups;
+    tb.appendChild(row('Grand Total', g._tot.n+' campaigns', g._tot, 'tot'));
+    Object.keys(g).filter(function(k){return k!=='_tot';}).sort(function(a,b){return g[b].u-g[a].u;}).forEach(function(k){
+      var lbl=(open[k]?'▾ ':'▸ ')+k;
+      tb.appendChild(row(lbl, g[k].n+' campaigns', g[k], 'grp', function(){open[k]=!open[k];render();}));
+      if(open[k]) D.rows.filter(function(r){return r[2]===k;}).forEach(function(r){
+        tb.appendChild(row(r[0], r[1], rObj(r), 'sub'));
+      });
+    });
+  }
+  render();
+  document.getElementById('csv').addEventListener('click',function(){
+    var cols=['campaign','source_medium','platform','ret_users','prev_users','sessions','engaged_sessions','product_views','add_to_cart','begin_checkout','add_payment','zoho_deals','purchases','revenue_inr','meta_spend_inr'];
+    var esc=function(v){var s=v==null?'':String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+    var csv='﻿'+[cols.join(',')].concat(D.rows.map(function(r){return r.map(esc).join(',');})).join('\n');
+    var a=document.createElement('a');
+    a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+    a.setAttribute('download','lucira_returning_campaigns_'+D.start+'_to_'+D.end+'.csv');
+    a.click();
+  });
+})();
+</script>
+</body>
+</html>

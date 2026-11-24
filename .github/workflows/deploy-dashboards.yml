@@ -9,6 +9,9 @@ name: Deploy Dashboards to Pages
 #   /walkin/            → dashboard/walkin-source-intelligence.html + walkin_source_data.js
 #                         (embedded fallback; the dashboard's CONFIG.SNAPSHOT_URL already
 #                         points at the live public GCS snapshot, nothing to inject here)
+#   /campaigns/         → dashboard/returning-campaigns.html + returning_campaigns_data.js
+#                         (static snapshot of GA4 returning-user campaigns × Meta spend ×
+#                         Zoho deal counts — data baked into the _data.js, no live APIs)
 #
 # Only these specific files are published — never the repo root as a whole — so
 # the rest of this monorepo (CRM data, backend functions, any secrets) is NOT
@@ -29,6 +32,8 @@ on:
       - "dashboard/gsi.js"
       - "dashboard/walkin-source-intelligence.html"
       - "dashboard/walkin_source_data.js"
+      - "dashboard/returning-campaigns.html"
+      - "dashboard/returning_campaigns_data.js"
       - ".github/workflows/deploy-dashboards.yml"
   workflow_dispatch: {}
 
@@ -50,7 +55,7 @@ jobs:
       - name: Assemble Pages site
         run: |
           set -euo pipefail
-          mkdir -p _site _site/sku-intelligence _site/walkin
+          mkdir -p _site _site/sku-intelligence _site/walkin _site/campaigns
           touch _site/.nojekyll
 
           test -f dashboard/ga4-geo-intelligence-dashboard.html || { echo "::error::geo dashboard not found"; exit 1; }
@@ -60,6 +65,8 @@ jobs:
           test -f dashboard/gsi.js || { echo "::error::gsi.js not found"; exit 1; }
           test -f dashboard/walkin-source-intelligence.html || { echo "::error::walkin dashboard not found"; exit 1; }
           test -f dashboard/walkin_source_data.js || { echo "::error::walkin_source_data.js not found"; exit 1; }
+          test -f dashboard/returning-campaigns.html || { echo "::error::returning campaigns dashboard not found"; exit 1; }
+          test -f dashboard/returning_campaigns_data.js || { echo "::error::returning_campaigns_data.js not found"; exit 1; }
 
           cp dashboard/ga4-geo-intelligence-dashboard.html _site/index.html
           cp dashboard/geo_intel_data.js _site/geo_intel_data.js
@@ -68,10 +75,13 @@ jobs:
           cp dashboard/gsi.js _site/sku-intelligence/gsi.js
           cp dashboard/walkin-source-intelligence.html _site/walkin/index.html
           cp dashboard/walkin_source_data.js _site/walkin/walkin_source_data.js
+          cp dashboard/returning-campaigns.html _site/campaigns/index.html
+          cp dashboard/returning_campaigns_data.js _site/campaigns/returning_campaigns_data.js
 
           grep -q "Geo Intelligence" _site/index.html || { echo "::error::dashboard content missing"; exit 1; }
           grep -q "GA4 SKU Intelligence" _site/sku-intelligence/index.html || { echo "::error::sku intelligence content missing"; exit 1; }
           grep -q "Walk-in Source Intelligence" _site/walkin/index.html || { echo "::error::walkin dashboard content missing"; exit 1; }
+          grep -q "Campaign-wise Returning Users" _site/campaigns/index.html || { echo "::error::returning campaigns content missing"; exit 1; }
 
       - uses: actions/upload-pages-artifact@v3
         with:
