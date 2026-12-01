@@ -1,0 +1,80 @@
+store_id,month,metric,target_value,unit,version,status,note
+FCS,2026-11,footfall,150,visits,1,approved,"Walk-in target 150 with the week-wise plan (owner, 2026-11-21)"
+FCS,2026-11,orders,83,orders,1,approved,Store360 Logic V1 brief
+FCS,2026-11,amply,95,pct,1,proposed,95% proposed in brief; needs signoff
+FCS,2026-11,review_rate,,pct,1,pending,Set after pilot baseline
+FCS,2026-11,google_rating,bands,rating,1,proposed,"Bands: >=4.7=3, >=4.5=2, >=4.2=1, else 0"
+FCS,2026-11,repeat_pct,,pct,1,pending,Set by store baseline
+FCS,2026-11,schemes,15,enrolments,1,approved,"Shared target, all stores"
+FCS,2026-11,calls_per_day,100,calls/trading day,1,approved,"Shared target, all stores"
+FCS,2026-11,activities,8,activities,1,approved,"Shared target, all stores"
+PN1,2026-11,footfall,150,visits,1,approved,"Walk-in target 150 with the week-wise plan (owner, 2026-11-21)"
+PN1,2026-11,orders,75,orders,1,approved,Store360 Logic V1 brief
+PN1,2026-11,amply,95,pct,1,proposed,95% proposed in brief; needs signoff
+PN1,2026-11,review_rate,,pct,1,pending,Set after pilot baseline
+PN1,2026-11,google_rating,bands,rating,1,proposed,"Bands: >=4.7=3, >=4.5=2, >=4.2=1, else 0"
+PN1,2026-11,repeat_pct,,pct,1,pending,Set by store baseline
+PN1,2026-11,schemes,15,enrolments,1,approved,"Shared target, all stores"
+PN1,2026-11,calls_per_day,100,calls/trading day,1,approved,"Shared target, all stores"
+PN1,2026-11,activities,8,activities,1,approved,"Shared target, all stores"
+N18,2026-11,footfall,150,visits,1,approved,"Walk-in target 150 with the week-wise plan (owner, 2026-11-21)"
+N18,2026-11,orders,83,orders,1,approved,Store360 Logic V1 brief
+N18,2026-11,amply,95,pct,1,proposed,95% proposed in brief; needs signoff
+N18,2026-11,review_rate,,pct,1,pending,Set after pilot baseline
+N18,2026-11,google_rating,bands,rating,1,proposed,"Bands: >=4.7=3, >=4.5=2, >=4.2=1, else 0"
+N18,2026-11,repeat_pct,,pct,1,pending,Set by store baseline
+N18,2026-11,schemes,15,enrolments,1,approved,"Shared target, all stores"
+N18,2026-11,calls_per_day,100,calls/trading day,1,approved,"Shared target, all stores"
+N18,2026-11,activities,8,activities,1,approved,"Shared target, all stores"
+BO1,2026-11,footfall,120,visits,1,approved,"Walk-in target 120 with the week-wise plan (owner, 2026-11-21)"
+BO1,2026-11,orders,58,orders,1,approved,Store360 Logic V1 brief
+BO1,2026-11,amply,95,pct,1,proposed,95% proposed in brief; needs signoff
+BO1,2026-11,review_rate,,pct,1,pending,Set after pilot baseline
+BO1,2026-11,google_rating,bands,rating,1,proposed,"Bands: >=4.7=3, >=4.5=2, >=4.2=1, else 0"
+BO1,2026-11,repeat_pct,,pct,1,pending,Set by store baseline
+BO1,2026-11,schemes,15,enrolments,1,approved,"Shared target, all stores"
+BO1,2026-11,calls_per_day,100,calls/trading day,1,approved,"Shared target, all stores"
+BO1,2026-11,activities,8,activities,1,approved,"Shared target, all stores"
+PV1,2026-11,footfall,120,visits,1,approved,"Walk-in target 120 with the week-wise plan (owner, 2026-11-21)"
+PV1,2026-11,orders,58,orders,1,approved,Store360 Logic V1 brief
+PV1,2026-11,amply,95,pct,1,proposed,95% proposed in brief; needs signoff
+PV1,2026-11,review_rate,,pct,1,pending,Set after pilot baseline
+PV1,2026-11,google_rating,bands,rating,1,proposed,"Bands: >=4.7=3, >=4.5=2, >=4.2=1, else 0"
+PV1,2026-11,repeat_pct,,pct,1,pending,Set by store baseline
+PV1,2026-11,schemes,15,enrolments,1,approved,"Shared target, all stores"
+PV1,2026-11,calls_per_day,100,calls/trading day,1,approved,"Shared target, all stores"
+PV1,2026-11,activities,8,activities,1,approved,"Shared target, all stores"
+LPN,2026-11,footfall,120,visits,1,approved,"Walk-in target 120 with the week-wise plan (owner, 2026-11-21)"
+LPN,2026-11,orders,58,orders,1,approved,Store360 Logic V1 brief
+LPN,2026-11,amply,95,pct,1,proposed,95% proposed in brief; needs signoff
+LPN,2026-11,review_rate,,pct,1,pending,Set after pilot baseline
+LPN,2026-11,google_rating,bands,rating,1,proposed,"Bands: >=4.7=3, >=4.5=2, >=4.2=1, else 0"
+LPN,2026-11,repeat_pct,,pct,1,pending,Set by store baseline
+LPN,2026-11,schemes,15,enrolments,1,approved,"Shared target, all stores"
+LPN,2026-11,calls_per_day,100,calls/trading day,1,approved,"Shared target, all stores"
+LPN,2026-11,activities,8,activities,1,approved,"Shared target, all stores"
+MAL,2026-11,footfall,100,visits,1,approved,"Walk-in target 100 with the week-wise plan (owner, 2026-11-21)"
+MAL,2026-11,orders,50,orders,1,approved,Store360 Logic V1 brief
+MAL,2026-11,amply,95,pct,1,proposed,95% proposed in brief; needs signoff
+MAL,2026-11,review_rate,,pct,1,pending,Set after pilot baseline
+MAL,2026-11,google_rating,bands,rating,1,proposed,"Bands: >=4.7=3, >=4.5=2, >=4.2=1, else 0"
+MAL,2026-11,repeat_pct,,pct,1,pending,Set by store baseline
+MAL,2026-11,schemes,15,enrolments,1,approved,"Shared target, all stores"
+MAL,2026-11,calls_per_day,100,calls/trading day,1,approved,"Shared target, all stores"
+MAL,2026-11,activities,8,activities,1,approved,"Shared target, all stores"
+NEW,2026-11,footfall,50,visits,1,unallocated,"Group line: allocate to Store IDs (KON, FHY) before rating"
+NEW,2026-11,orders,25,orders,1,unallocated,"Group line: allocate to Store IDs (KON, FHY) before rating"
+NEW,2026-11,amply,95,pct,1,proposed,95% proposed in brief; needs signoff
+NEW,2026-11,review_rate,,pct,1,pending,Set after pilot baseline
+NEW,2026-11,google_rating,bands,rating,1,proposed,"Bands: >=4.7=3, >=4.5=2, >=4.2=1, else 0"
+NEW,2026-11,repeat_pct,,pct,1,pending,Set by store baseline
+NEW,2026-11,schemes,15,enrolments,1,approved,"Shared target, all stores"
+NEW,2026-11,calls_per_day,100,calls/trading day,1,approved,"Shared target, all stores"
+NEW,2026-11,activities,8,activities,1,approved,"Shared target, all stores"
+FCS,2026-11,atv,56000,INR,1,approved,"ATV target: average product price 56,000 (owner, 2026-11-21)"
+PN1,2026-11,atv,56000,INR,1,approved,"ATV target: average product price 56,000 (owner, 2026-11-21)"
+N18,2026-11,atv,56000,INR,1,approved,"ATV target: average product price 56,000 (owner, 2026-11-21)"
+BO1,2026-11,atv,50000,INR,1,approved,"ATV target 50,000 (owner, 2026-11-21)"
+PV1,2026-11,atv,50000,INR,1,approved,"ATV target 50,000 (owner, 2026-11-21)"
+LPN,2026-11,atv,50000,INR,1,approved,"ATV target 50,000 (owner, 2026-11-21)"
+MAL,2026-11,atv,50000,INR,1,approved,"ATV target 50,000 (owner, 2026-11-21)"

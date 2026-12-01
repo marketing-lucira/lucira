@@ -1,0 +1,260 @@
+{
+ "_readme": "Settings, store closures, exceptions and the weekly action log. Targets and Amply / review / Google / activity numbers are NOT here: the owner uploads them as Excel inside the dashboard (stored in BigQuery store360_inputs). Keys are Store IDs: FCS (Chembur), PN1, N18, BO1, PV1, LPN, MAL, NEW.",
+ "config": {
+  "inventory_deduction_cap": 10,
+  "inventory_ceiling_multiple": 2,
+  "inventory_history_months": 6,
+  "call_daily_cap": 100,
+  "google_rating_bands": [
+   [
+    4.7,
+    3
+   ],
+   [
+    4.5,
+    2
+   ],
+   [
+    4.2,
+    1
+   ]
+  ],
+  "google_min_review_count": null,
+  "bands": [
+   [
+    90,
+    "Strong"
+   ],
+   [
+    80,
+    "On Track"
+   ],
+   [
+    70,
+    "Needs Attention"
+   ],
+   [
+    0,
+    "Off Track"
+   ]
+  ],
+  "gst_divisor": 1.0,
+  "walkin_event_regex": "event|activit|kitty|mehndi|nail|flip|locker",
+  "walkin_schedule": {
+   "_note": "Walk-in target phasing per group of stores. Week 1 = days 1-7, Week 2 = 8-14, Week 3 = 15-21, Week 4 = 22-end. week_totals = the plan weekly split; grid = walk-ins per weekday [W1, W2, W3, W4] used to spread each week over its days. Scaled to the store walk-in target.",
+   "plans": [
+    {
+     "stores": [
+      "FCS",
+      "PN1",
+      "N18"
+     ],
+     "week_totals": [
+      45,
+      45,
+      30,
+      30
+     ],
+     "grid": {
+      "mon": [
+       5,
+       5,
+       4,
+       4
+      ],
+      "tue": [
+       5,
+       5,
+       4,
+       4
+      ],
+      "wed": [
+       5,
+       5,
+       4,
+       4
+      ],
+      "thu": [
+       5,
+       5,
+       4,
+       4
+      ],
+      "fri": [
+       5,
+       5,
+       4,
+       4
+      ],
+      "sat": [
+       9,
+       9,
+       6,
+       6
+      ],
+      "sun": [
+       9,
+       9,
+       6,
+       6
+      ]
+     }
+    },
+    {
+     "stores": [
+      "BO1",
+      "PV1",
+      "LPN"
+     ],
+     "week_totals": [
+      36,
+      36,
+      24,
+      24
+     ],
+     "grid": {
+      "mon": [
+       4,
+       4,
+       3,
+       3
+      ],
+      "tue": [
+       4,
+       4,
+       3,
+       3
+      ],
+      "wed": [
+       4,
+       4,
+       3,
+       3
+      ],
+      "thu": [
+       4,
+       4,
+       3,
+       3
+      ],
+      "fri": [
+       4,
+       4,
+       3,
+       3
+      ],
+      "sat": [
+       7,
+       7,
+       5,
+       5
+      ],
+      "sun": [
+       7,
+       7,
+       5,
+       5
+      ]
+     }
+    },
+    {
+     "stores": [
+      "MAL"
+     ],
+     "week_totals": [
+      30,
+      30,
+      20,
+      20
+     ],
+     "grid": {
+      "mon": [
+       4,
+       4,
+       2,
+       2
+      ],
+      "tue": [
+       4,
+       4,
+       2,
+       2
+      ],
+      "wed": [
+       4,
+       4,
+       2,
+       2
+      ],
+      "thu": [
+       4,
+       4,
+       2,
+       2
+      ],
+      "fri": [
+       4,
+       4,
+       2,
+       2
+      ],
+      "sat": [
+       6,
+       6,
+       4,
+       4
+      ],
+      "sun": [
+       6,
+       6,
+       4,
+       4
+      ]
+     }
+    }
+   ]
+  },
+  "walkin_conversion_green": 0.6,
+  "amply_names": {
+   "Lucira Chembur": "FCS",
+   "Pune": "PN1",
+   "Lucira Sector 18 Noida": "N18",
+   "Borivali": "BO1",
+   "Delhi Paschim Vihar": "PV1",
+   "Lajpat Nagar": "LPN",
+   "Bangalore": "MAL"
+  }
+ },
+ "owners": {
+  "revenue": "Finance / Store Manager",
+  "footfall": "Store Manager",
+  "orders": "Store Manager",
+  "amply": "Retail Ops",
+  "review_rate": "Store Manager / CX",
+  "google_rating": "Marketing",
+  "repeat_pct": "CRM",
+  "schemes": "Store Manager",
+  "calls": "Store Manager",
+  "activities": "Store Manager / Marketing",
+  "_note": "Proposed owners - confirm at pilot signoff"
+ },
+ "trading_calendar": {
+  "_note": "All calendar days are trading days unless listed. Per store: list of closed dates (YYYY-MM-DD).",
+  "FCS": [],
+  "PN1": [],
+  "N18": [],
+  "BO1": [],
+  "PV1": [],
+  "LPN": [],
+  "MAL": [],
+  "NEW": []
+ },
+ "months": {
+  "2026-11": {
+   "exceptions": [],
+   "_exceptions_note": "list of {\"store\":\"N18\",\"type\":\"stock|cash|security|other\",\"description\":\"...\",\"owner\":\"Name\",\"due\":\"2026-11-25\",\"material\":true,\"status\":\"open|resolved\"}. Open + material => store shows Under Review.",
+   "actions": [],
+   "_actions_note": "weekly action log: {\"store\":\"PN1\",\"week\":\"2026-11-16\",\"gap\":\"Footfall\",\"action\":\"...\",\"owner\":\"Name\",\"due\":\"2026-11-23\",\"status\":\"open|done\"}"
+  }
+ }
+}
