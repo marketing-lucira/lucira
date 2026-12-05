@@ -75,6 +75,10 @@
     var r = data.revenue_daily && data.revenue_daily[storeId];
     return r && Object.keys(r).length ? r : null;
   }
+  function ordDaily(data, storeId) {
+    var r = data.orders_daily && data.orders_daily[storeId];
+    return r && Object.keys(r).length ? r : null;
+  }
 
   // Buyer review collection: Google reviews received / distinct store buyers (Rts) in the range
   function reviewStats(data, storeId, from, to) {
@@ -86,9 +90,102 @@
     return { reviews: n, customers: c };
   }
 
+
+  // ---- More KPIs (feedback 2026-11-27) ----------------------------------------------
+  function inRng(d, from, to) { return d >= from && d <= to; }
+  // Category-wise net sales, pieces and diamond carats for the selected stores and dates
+  function catSales(data, ids, from, to) {
+    var cats = {}, tot = { net: 0, pcs: 0, dia: 0 };
+    ids.forEach(function (s) {
+      var m = (data.sales_cat || {})[s] || {};
+      Object.keys(m).forEach(function (d) {
+        if (!inRng(d, from, to)) return;
+        Object.keys(m[d]).forEach(function (c) {
+          var a = m[d][c], o = cats[c] || (cats[c] = { net: 0, pcs: 0, dia: 0 });
+          o.net += a[0]; o.pcs += a[1]; o.dia += a[2]; tot.net += a[0]; tot.pcs += a[1]; tot.dia += a[2];
+        });
+      });
+    });
+    return { cats: cats, total: tot, has: !!data.sales_cat };
+  }
+  // UPT = pieces sold on Rts invoices / Rts invoices
+  function uptStats(data, ids, from, to) {
+    var cs = catSales(data, ids, from, to), inv = rangeSum(data, ids, from, to).inv;
+    return { pieces: cs.total.pcs, invoices: inv, upt: inv > 0 && cs.has ? cs.total.pcs / inv : null };
+  }
+  // Same day numbers of the previous month (MoM); YoY for stores with a year of history
+  function momStats(data, ids, from, to) {
+    var pv = data.prev && data.prev.daily, cur = 0, prev = 0, hasPrev = !!pv, ly = 0, lyOk = ids.length > 0, lyHas = false;
+    var pm = data.prev ? data.prev.month_start.slice(0, 7) : null;
+    ids.forEach(function (s) {
+      var dd = data.daily[s] || {}, pd = (pv && pv[s]) || {};
+      daysOfMonth(data.meta).forEach(function (d) {
+        if (!inRng(d, from, to)) return;
+        cur += (dd[d] && dd[d].rev) || 0;
+        if (pm) { var pdn = pm + '-' + d.slice(8); if (pd[pdn]) prev += pd[pdn].rev || 0; }
+        var l = ((data.ly_daily || {})[s] || {})[d]; if (l != null) { ly += l; lyHas = true; }
+      });
+      var h = (data.history || {})[s], oneYear = h && h.first_sale && h.first_sale <= addDays(data.meta.month_start, -366);
+      if (!oneYear) lyOk = false;
+    });
+    return { cur: cur, prev: prev, mom: hasPrev && prev > 0 ? cur / prev - 1 : null, ly: ly, yoy: lyOk && lyHas && ly > 0 ? cur / ly - 1 : null, yoyEligible: lyOk };
+  }
+  // Schemes enrolled and their average scheme value (total scheme amount)
+  function schemeStats(data, ids, from, to) {
+    var n = 0, amt = 0;
+    ids.forEach(function (s) { var m = (data.scheme_val || {})[s] || {}; Object.keys(m).forEach(function (d) { if (inRng(d, from, to)) { n += m[d][0]; amt += m[d][1]; } }); });
+    return { n: n, amount: amt, avg: n ? amt / n : null, has: !!data.scheme_val };
+  }
+  // New = first-ever store purchase falls inside the range; repeat = bought at a Lucira store before the range
+  function newRepeat(data, ids, from, to) {
+    var seen = {}, o = { newN: 0, repN: 0, newSales: 0, repSales: 0, has: !!data.buyer_sales };
+    ids.forEach(function (s) {
+      var m = (data.buyer_sales || {})[s] || {};
+      Object.keys(m).forEach(function (d) {
+        if (!inRng(d, from, to)) return;
+        m[d].forEach(function (r) {
+          var isNew = (data.buyer_first || {})[r[0]] >= from, k = r[0];
+          if (!seen[k]) { seen[k] = 1; if (isNew) o.newN++; else o.repN++; }
+          if (isNew) o.newSales += r[1]; else o.repSales += r[1];
+        });
+      });
+    });
+    var t = o.newN + o.repN; o.total = t; o.newPct = t ? o.newN / t : null; o.repPct = t ? o.repN / t : null;
+    var ts = o.newSales + o.repSales; o.newSalesPct = ts ? o.newSales / ts : null; o.repSalesPct = ts ? o.repSales / ts : null;
+    return o;
+  }
+  // Stock ageing as of the build date (Live_inventory document_date): pieces and cost per age bucket
+  function ageingStats(data, ids) {
+    var a = data.ageing; if (!a) return null;
+    var b = { b1: [0, 0], b2: [0, 0], b3: [0, 0], b4: [0, 0] };
+    ids.forEach(function (s) { var m = a[s] || {}; Object.keys(b).forEach(function (k) { if (m[k]) { b[k][0] += m[k][0]; b[k][1] += m[k][1]; } }); });
+    var pcs = 0, cost = 0; Object.keys(b).forEach(function (k) { pcs += b[k][0]; cost += b[k][1]; });
+    var op = b.b3[0] + b.b4[0], ov = b.b3[1] + b.b4[1];
+    return { b: b, pcs: pcs, cost: cost, overPcs: op, overCost: ov, overPcsPct: pcs ? op / pcs : null, overCostPct: cost ? ov / cost : null, asof: data.ageing_asof };
+  }
+  // Stock turnover on a sales base: annualised six-month sales / stock at selling value
+  function turnoverStats(data, ids) {
+    var six = 0, stock = 0, n = 0;
+    ids.forEach(function (s) { var v = inventoryView(data, s); if (v.sixMonthSales != null && v.sellValue > 0) { six += v.sixMonthSales; stock += v.sellValue; n++; } });
+    return { x: n && stock > 0 ? six * 2 / stock : null, stores: n, of: ids.length };
+  }
+
   // ---- week-wise walk-in plan ----
   // Daily walk-in target = plan grid (week of month x weekday), scaled so the month adds up to the store target.
   function walkTargets(data, storeId) {
+    if (data.parts) {                       // several months: each month keeps its own plan, the days are joined
+      var all = data.parts.map(function (p) { return walkTargets(p, storeId); });
+      if (all.some(function (x) { return !x; })) return null;
+      var dl = {}, tg = 0;
+      all.forEach(function (x) { tg += x.target; Object.keys(x.daily).forEach(function (d) { dl[d] = x.daily[d]; }); });
+      return { daily: dl, target: tg, weekTotals: all[all.length - 1].weekTotals };
+    }
+    var fd = data.footfall_daily && data.footfall_daily[storeId];
+    if (fd && Object.keys(fd).length) {   // day-wise footfall plan from the target Google Sheet
+      var tot = 0, wks = [0, 0, 0, 0], dly = {};
+      daysOfMonth(data.meta).forEach(function (d) { var v = fd[d] || 0; dly[d] = v; tot += v; wks[Math.min(4, Math.ceil(+d.slice(8) / 7)) - 1] += v; });
+      return { daily: dly, target: tot, weekTotals: wks };
+    }
     var sch0 = data.config && data.config.walkin_schedule, plans = sch0 && (sch0.plans || [sch0]);
     var sch = plans && plans.filter(function (q) { return q.stores.indexOf(storeId) >= 0; })[0];
     if (!sch) return null;
@@ -109,7 +206,8 @@
     return { daily: daily, target: t.target_value, weekTotals: wt.map(function (x) { return t.target_value * x / wtt; }) };
   }
   function walkWeeks(data, storeId) {
-    var w = walkTargets(data, storeId); if (!w) return null;
+    if (data.parts) return walkWeeks(data.parts[data.parts.length - 1], storeId);   // week 1-4 plan is per month: show the last one
+    var w =walkTargets(data, storeId); if (!w) return null;
     var out = [1, 2, 3, 4].map(function (i) { return { week: i, from: null, to: null, target: 0, targetToDate: 0, actual: 0 }; });
     daysOfMonth(data.meta).forEach(function (d) {
       var o = out[Math.min(4, Math.ceil(+d.slice(8) / 7)) - 1];
@@ -126,7 +224,7 @@
     ids.forEach(function (s) {
       var t = targetRow(data, s, cfg[1]); if (!t || typeof t.target_value !== 'number') return;
       has = true; tgtTotal += t.target_value;
-      var w = metric === 'walk' ? walkTargets(data, s) : null, rd = metric === 'rev' ? revDaily(data, s) : null;
+      var w = metric === 'walk' ? walkTargets(data, s) : null, rd = metric === 'rev' ? revDaily(data, s) : metric === 'ord' ? ordDaily(data, s) : null;
       days.forEach(function (d, i) { tgtDaily[i] += w ? w.daily[d] : rd ? (rd[d] || 0) : t.target_value / N; });
     });
     var cumT = 0, cumA = 0, elapsed = 0, pts = [];
@@ -179,14 +277,17 @@
       return { from: addDays(rg.from, -len), to: addDays(rg.to, -len), label: len === 7 ? 'the previous week' : 'the previous ' + len + ' days' };
     }
     if (mode !== 'month' || !data.prev) return null;
-    var last = +data.prev.month_end.slice(8);
-    function map(d) { return data.prev.month + '-' + String(Math.min(+d.slice(8), last)).padStart(2, '0'); }
-    return { from: map(rg.from), to: map(rg.to), month: data.prev.month, label: 'the same days last month' };
+    function map(d) {                         // the same day one month earlier, clipped to that month's last day
+      var y = +d.slice(0, 4), m = +d.slice(5, 7) - 1; if (m === 0) { y--; m = 12; }
+      var last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+      return y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(+d.slice(8), last)).padStart(2, '0');
+    }
+    return { from: map(rg.from), to: map(rg.to), month: data.prev.month, label: data.parts ? 'the same days one month earlier' : 'the same days last month' };
   }
   function prevSum(data, storeIds, rg) {
     var pr = prevRange(data, rg); if (!pr) return null;
     var o = blank(), d = pr.from, guard = 0;
-    while (d <= pr.to && guard++ < 40) {
+    while (d <= pr.to && guard++ < 1200) {
       storeIds.forEach(function (s) { var c = dayCell(data, s, d); if (c) FIELDS.forEach(function (f) { o[f] += c[f] || 0; }); });
       d = addDays(d, 1);
     }
@@ -221,7 +322,7 @@
     var inRange = td.all.filter(function (d) { return d >= rg.from && d <= rg.to; }), nEl = inRange.length;
     var paceFrac = nAll ? nEl / nAll : 0;
     var flags = [], unallocated = false, provisionalReasons = [];
-    var walk = walkTargets(data, storeId), revPlan = revDaily(data, storeId);
+    var walk = walkTargets(data, storeId), revPlan = revDaily(data, storeId), ordPlan = ordDaily(data, storeId);
 
     var rows = METRICS.map(function (M) {
       var t = targetRow(data, storeId, M.key === 'calls' ? 'calls_per_day' : M.key);
@@ -293,7 +394,7 @@
       if (pv) {
         var pf = { revenue: 'rev', footfall: 'visits', orders: 'inv', schemes: 'schemes' }[M.key];
         if (pf) r.prevActual = pv[pf];
-        else if (M.key === 'calls') { r.prevActual = 0; var q = prevRange(data, rg), dd = q.from, gq = 0; while (dd <= q.to && gq++ < 40) { var cl = (dayCell(data, storeId, dd) || {}).calls || 0; r.prevActual += Math.min(cl, cfg.call_daily_cap); dd = addDays(dd, 1); } }
+        else if (M.key === 'calls') { r.prevActual = 0; var q = prevRange(data, rg), dd = q.from, gq = 0; while (dd <= q.to && gq++ < 1200) { var cl = (dayCell(data, storeId, dd) || {}).calls || 0; r.prevActual += Math.min(cl, cfg.call_daily_cap); dd = addDays(dd, 1); } }
       }
       // availability + points
       if (M.type === 'bands') {
@@ -307,8 +408,9 @@
       // pace for cumulative metrics
       if (M.type === 'cumulative' && r.target != null && r.actual != null) {
         r.expected = (M.key === 'footfall' && walk) ? rangeDays.reduce(function (a, d) { return a + (walk.daily[d] || 0); }, 0)
-          : (M.key === 'revenue' && revPlan) ? rangeDays.reduce(function (a, d) { return a + (revPlan[d] || 0); }, 0) : r.target * paceFrac;
-        if ((M.key === 'footfall' && walk) || (M.key === 'revenue' && revPlan)) r.phased = true;
+          : (M.key === 'revenue' && revPlan) ? rangeDays.reduce(function (a, d) { return a + (revPlan[d] || 0); }, 0)
+          : (M.key === 'orders' && ordPlan) ? rangeDays.reduce(function (a, d) { return a + (ordPlan[d] || 0); }, 0) : r.target * paceFrac;
+        if ((M.key === 'footfall' && walk) || (M.key === 'revenue' && revPlan) || (M.key === 'orders' && ordPlan)) r.phased = true;
         r.pace = r.expected > 0 ? r.actual / r.expected : null;
         r.projected = nEl ? r.actual / nEl * nAll : null;
         r.shortfall = Math.max(0, r.expected - r.actual);
@@ -428,11 +530,134 @@
       if (r.jc_id == null) unassigned += r.net;
       else { credited += r.net; sellers.push({ store: r.store, storeName: names[r.store], id: r.jc_id, name: r.jc_name || ('JC #' + r.jc_id + ' (name not in employee master)'), invoices: r.invoices, net: r.net, buyers: r.buyers, schemes: sch[r.store + '|' + r.jc_id] || 0 }); }
     });
+    // JC day targets from the Google Sheet tab 'JC wise target': match the POS employee name to the sheet name inside the same store
+    function nm(x) { return String(x || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z ]/g, '').trim(); }
+    function close(a, b) {
+      if (a === b) return true;
+      if (a.length < 4 || b.length < 4) return false;
+      var d = [], i, j; for (i = 0; i <= a.length; i++) { d[i] = [i]; } for (j = 1; j <= b.length; j++) d[0][j] = j;
+      for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      return d[a.length][b.length] <= 1;
+    }
+    var jt = data.jc_targets || {}, from = data.meta.month_start, to = data.meta.data_through, used = {};
+    function tgt(store, name) {
+      var cand = jt[store] || {}, n = nm(name), toks = n.split(' ').filter(Boolean), best = null, score = 0;
+      Object.keys(cand).forEach(function (k) {
+        if (used[store + '|' + k]) return;
+        var kn = nm(k), sc = kn === n ? 3 : toks.indexOf(kn) >= 0 ? 2 : toks.some(function (t) { return close(t, kn); }) ? 1 : 0;
+        if (sc > score) { score = sc; best = k; }
+      });
+      return best;
+    }
+    function tsum(e) {
+      var o = { mtd: 0, month: 0, bills: 0, foot: 0, billsMtd: 0 };
+      Object.keys(e.d).forEach(function (d) { o.month += e.d[d][0]; o.bills += e.d[d][1]; o.foot += e.d[d][2]; if (d >= from && d <= to) { o.mtd += e.d[d][0]; o.billsMtd += e.d[d][1]; } });
+      return o;
+    }
+    var hasT = Object.keys(jt).length > 0;
+    sellers.forEach(function (x) {
+      var k = tgt(x.store, x.name);
+      if (k) { used[x.store + '|' + k] = 1; var t = tsum(jt[x.store][k]); x.target = t; x.sm = jt[x.store][k].sm; x.sheetName = k; }
+    });
+    // JCs on the target sheet who have no billed sale yet this month still get a row
+    ids.forEach(function (st) {
+      Object.keys(jt[st] || {}).forEach(function (k) {
+        if (used[st + '|' + k]) return;
+        sellers.push({ store: st, storeName: names[st], id: null, name: k, invoices: 0, net: 0, buyers: 0, schemes: 0, target: tsum(jt[st][k]), sm: jt[st][k].sm, sheetName: k, noSales: true });
+      });
+    });
     sellers.sort(function (a, b) { return b.net - a.net; });
     var returns = 0, pos = 0;
     ids.forEach(function (s) { returns += sumDaily(data, s, 'ret'); pos += sumDaily(data, s, 'rev'); });
     return { sellers: sellers, credited: credited, unassigned: unassigned, returns: returns, posRevenue: pos,
-      reconGap: pos - (credited + unassigned + returns), perSeller: sellers.length ? credited / sellers.length : null };
+      hasTargets: hasT, reconGap: pos - (credited + unassigned + returns), perSeller: sellers.length ? credited / sellers.length : null };
+  }
+
+  // ---- several months as one dataset (a date range across months) ---------------------
+  // parts: month payloads, oldest first. Daily data is joined. Count targets (revenue, walk-ins, orders, schemes,
+  // activities) are added up, but only when every month has one, so a range is never scored against a partial target.
+  // Rate targets (ATV, Amply %, review %, repeat %, calls per day, rating) come from the last month.
+  var SUM_TARGETS = { revenue: 1, footfall: 1, orders: 1, schemes: 1, activities: 1 };
+  function mergeMonths(parts) {
+    if (parts.length === 1) return parts[0];
+    var last = parts[parts.length - 1], first = parts[0], ids = last.stores.map(function (s) { return s.id; });
+    var out = {};
+    Object.keys(last).forEach(function (k) { out[k] = last[k]; });
+    out.parts = parts;
+    var ok = {};
+    parts.forEach(function (p) { Object.keys(p.meta.sources_ok || {}).forEach(function (k) { ok[k] = (ok[k] !== false) && p.meta.sources_ok[k] !== false; }); });
+    out.meta = {}; Object.keys(last.meta).forEach(function (k) { out.meta[k] = last.meta[k]; });
+    out.meta.month = first.meta.month + '..' + last.meta.month; out.meta.month_start = first.meta.month_start; out.meta.sources_ok = ok;
+    out.meta.months = parts.map(function (p) { return p.meta.month; });
+    out.prev = first.prev;                  // so "compare" can reach the month before the range
+
+    function byDay(key) {                   // store -> day -> value, joined over the months
+      var o = {};
+      parts.forEach(function (p) { var src = p[key] || {}; Object.keys(src).forEach(function (s) { var t = o[s] = o[s] || {}; Object.keys(src[s] || {}).forEach(function (d) { t[d] = src[s][d]; }); }); });
+      return o;
+    }
+    out.daily = byDay('daily'); out.gbp_reviews = byDay('gbp_reviews'); out.buyers = byDay('buyers'); out.amply_daily = byDay('amply_daily');
+    // KPIs added later (category sales, scheme value, last-year sales, buyer sales): joined over the months as well
+    ['buyer_sales', 'sales_cat', 'scheme_val', 'ly_daily'].forEach(function (k) { if (parts.some(function (p) { return p[k]; })) out[k] = byDay(k); });
+    if (parts.some(function (p) { return p.buyer_first; })) {
+      var bf = {};                          // buyer id -> first purchase date (earliest seen)
+      parts.forEach(function (p) { var src = p.buyer_first || {}; Object.keys(src).forEach(function (i) { if (!bf[i] || src[i] < bf[i]) bf[i] = src[i]; }); });
+      out.buyer_first = bf;
+    }
+    ['revenue_daily', 'orders_daily'].forEach(function (key) {
+      var rd = {};
+      ids.forEach(function (s) {
+        if (parts.every(function (p) { return p[key] && p[key][s] && Object.keys(p[key][s]).length; })) {
+          rd[s] = {}; parts.forEach(function (p) { Object.keys(p[key][s]).forEach(function (d) { rd[s][d] = p[key][s][d]; }); });
+        }
+      });
+      out[key] = rd;
+    });
+    var ac = {};
+    parts.forEach(function (p) { Object.keys(p.agent_calls || {}).forEach(function (s) { Object.keys(p.agent_calls[s]).forEach(function (who) {
+      var t = ((ac[s] = ac[s] || {})[who] = ac[s][who] || {}); Object.keys(p.agent_calls[s][who]).forEach(function (d) { t[d] = p.agent_calls[s][who][d]; }); }); }); });
+    out.agent_calls = ac;
+    out.amply_raw = [].concat.apply([], parts.map(function (p) { return p.amply_raw || []; }));
+    out.activity_log = parts.some(function (p) { return p.activity_log; }) ? [].concat.apply([], parts.map(function (p) { return p.activity_log || []; })) : null;
+
+    var tg = [];
+    ids.forEach(function (s) {
+      var metrics = {};
+      parts.forEach(function (p) { (p.targets || []).forEach(function (t) { if (t.store_id === s) metrics[t.metric] = 1; }); });
+      Object.keys(metrics).forEach(function (m) {
+        var rows = parts.map(function (p) { return targetRow(p, s, m); }), lt = rows[rows.length - 1];
+        if (!SUM_TARGETS[m]) { if (lt) tg.push(lt); return; }
+        if (rows.some(function (r) { return !r || typeof r.target_value !== 'number'; })) return;
+        var t = {}; Object.keys(lt).forEach(function (k) { t[k] = lt[k]; });
+        t.target_value = rows.reduce(function (a, r) { return a + r.target_value; }, 0);
+        t.month = out.meta.month; t.note = 'Sum of ' + parts.length + ' monthly targets';
+        tg.push(t);
+      });
+    });
+    out.targets = tg;
+
+    var rp = null;                          // repeat buyers: added up month by month
+    if (parts.every(function (p) { return p.repeat; })) {
+      rp = {};
+      parts.forEach(function (p) { Object.keys(p.repeat).forEach(function (s) { var x = rp[s] = rp[s] || { store: s, buyers: 0, repeat_buyers: 0 }; x.buyers += p.repeat[s].buyers || 0; x.repeat_buyers += p.repeat[s].repeat_buyers || 0; }); });
+    }
+    out.repeat = rp;
+
+    var jc = {}, js = {};
+    parts.forEach(function (p) {
+      (p.jc || []).forEach(function (r) { var k = r.store + '|' + r.jc_id, x = jc[k]; if (!x) { x = jc[k] = {}; Object.keys(r).forEach(function (q) { x[q] = r[q]; }); x.invoices = 0; x.net = 0; x.buyers = 0; } x.invoices += r.invoices || 0; x.net += r.net || 0; x.buyers += r.buyers || 0; });
+      (p.jc_schemes || []).forEach(function (r) { var k = r.store + '|' + r.jc_id; if (!js[k]) js[k] = { store: r.store, jc_id: r.jc_id, schemes: 0 }; js[k].schemes += r.schemes || 0; });
+    });
+    out.jc = Object.keys(jc).map(function (k) { return jc[k]; }); out.jc_schemes = Object.keys(js).map(function (k) { return js[k]; });
+
+    var man = {}; Object.keys(last.manual || {}).forEach(function (k) { man[k] = last.manual[k]; });
+    if (parts.some(function (p) { return p.manual && p.manual.activity_counts; })) {
+      man.activity_counts = {};
+      parts.forEach(function (p) { var c = (p.manual || {}).activity_counts || {}; Object.keys(c).forEach(function (s) { man.activity_counts[s] = (man.activity_counts[s] || 0) + (c[s] || 0); }); });
+    }
+    man.exceptions = [].concat.apply([], parts.map(function (p) { return (p.manual || {}).exceptions || []; }));
+    out.manual = man;
+    return out;
   }
 
   // ---- acceptance checks from the brief ---------------------------------------------
@@ -554,7 +779,7 @@
 
   var api = { METRICS: METRICS, pointsForTarget: pointsForTarget, ratingPoints: ratingPoints, callsCredit: callsCredit,
     inventoryDeduction: inventoryDeduction, bandFor: bandFor, tradingDays: tradingDays, daysOfMonth: daysOfMonth, sumDaily: sumDaily,
-    scoreStore: scoreStore, blockFor: blockFor, trendSeries: trendSeries, walkTargets: walkTargets, walkWeeks: walkWeeks, prevRange: prevRange, prevSum: prevSum, inventoryView: inventoryView, dailySeries: dailySeries, amplyRange: amplyRange, reviewStats: reviewStats, reviewTotals: reviewTotals, weekly: weekly, rangeSum: rangeSum, weekBounds: weekBounds, weekStart: weekStart, addDays: addDays, clampRange: clampRange, monthProjection: monthProjection, jcView: jcView,
-    acceptanceChecks: acceptanceChecks, synthetic: synthetic };
+    scoreStore: scoreStore, blockFor: blockFor, trendSeries: trendSeries, walkTargets: walkTargets, walkWeeks: walkWeeks, prevRange: prevRange, prevSum: prevSum, inventoryView: inventoryView, dailySeries: dailySeries, amplyRange: amplyRange, catSales: catSales, uptStats: uptStats, momStats: momStats, schemeStats: schemeStats, newRepeat: newRepeat, ageingStats: ageingStats, turnoverStats: turnoverStats, reviewStats: reviewStats, reviewTotals: reviewTotals, weekly: weekly, rangeSum: rangeSum, weekBounds: weekBounds, weekStart: weekStart, addDays: addDays, clampRange: clampRange, monthProjection: monthProjection, jcView: jcView,
+    acceptanceChecks: acceptanceChecks, synthetic: synthetic, mergeMonths: mergeMonths };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Store360 = api;
 })(typeof window !== 'undefined' ? window : globalThis);

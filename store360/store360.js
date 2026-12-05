@@ -44,14 +44,59 @@
   }
 
   // ---------- load a month ----------
-  function load() {
-    D = ALL.months[state.month];
-    if (!state.store || !D.stores.some(function (x) { return x.id === state.store; })) state.store = D.stores[0].id;
-    state.from = null; state.to = null; applyPreset('mtd'); rescore();
-    var m = D.meta;
-    document.getElementById('hdrSub').textContent = new Date(m.month_start + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) +
-      ' · data through ' + day(m.data_through) + (m.closed ? ' · month closed' : ' · month in progress');
+  // Months the page can show (oldest first). Only the current and previous month come with the page; the rest are
+  // fetched from /api/month/<YYYY-MM> the first time a month or a date range needs them.
+  var AVAIL = (ALL.available && ALL.available.length ? ALL.available : Object.keys(ALL.months)).slice().sort();
+  var MIN_DAY = AVAIL[0] + '-01', MAX_DAY = ALL.months[ALL.latest].meta.data_through;
+  var fetching = {};
+  function monthName(m) { return new Date(m + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }); }
+  function monthsBetween(from, to) { return AVAIL.filter(function (m) { return m >= from.slice(0, 7) && m <= to.slice(0, 7); }); }
+  function ensureMonths(list, done) {      // load every month in list, then call done(error or null)
+    var miss = list.filter(function (m) { return !ALL.months[m]; });
+    if (!miss.length) { done(null); return; }
+    state.loading = 'Loading ' + miss.map(monthName).join(', ') + '…'; render();
+    Promise.all(miss.map(function (m) {
+      if (!fetching[m]) fetching[m] = fetch('/api/month/' + m, { credentials: 'same-origin' }).then(function (r) {
+        return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; });
+      }).then(function (j) { ALL.months[m] = j; delete fetching[m]; }, function (e) { delete fetching[m]; throw new Error(monthName(m) + ': ' + e.message); });
+      return fetching[m];
+    })).then(function () { state.loading = ''; done(null); }, function (e) { state.loading = ''; done(e); });
+  }
+  function header() {
+    var m = D.meta, label = D.parts ? monthName(D.parts[0].meta.month) + ' – ' + monthName(D.parts[D.parts.length - 1].meta.month)
+      : new Date(m.month_start + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    document.getElementById('hdrSub').textContent = label + ' · data through ' + day(m.data_through) + (m.closed ? ' · month closed' : ' · month in progress');
     document.getElementById('hdrFresh').textContent = 'Built ' + m.generated_at;
+  }
+  function useData(d) {
+    D = d;
+    if (!state.store || !D.stores.some(function (x) { return x.id === state.store; })) state.store = D.stores[0].id;
+    header();
+  }
+  function load() {                        // one whole month, month to date
+    useData(ALL.months[state.month]);
+    state.from = null; state.to = null; applyPreset('mtd'); rescore();
+  }
+  function selectMonth(m) {
+    ensureMonths([m], function (err) {
+      if (err) { state.loadErr = 'Could not load ' + err.message; render(); return; }
+      state.loadErr = ''; state.month = m; load(); render();
+    });
+  }
+  // Any date range, inside one month or across several: the months it touches are loaded and joined.
+  function setRange(from, to) {
+    if (from < MIN_DAY) from = MIN_DAY;
+    if (to > MAX_DAY) to = MAX_DAY;
+    if (from > to) from = to;
+    var list = monthsBetween(from, to);
+    ensureMonths(list, function (err) {
+      if (err) { state.loadErr = 'Could not load ' + err.message; render(); return; }
+      state.loadErr = '';
+      list = list.filter(function (m) { return ALL.months[m]; });
+      state.month = list[list.length - 1];
+      useData(list.length > 1 ? E.mergeMonths(list.map(function (m) { return ALL.months[m]; })) : ALL.months[state.month]);
+      state.from = from; state.to = to; render();
+    });
   }
 
   function visibleStores() { return state.sel.length ? D.stores.filter(function (x) { return state.sel.indexOf(x.id) >= 0; }) : D.stores; }
@@ -176,21 +221,26 @@
     var h = '', rl = rg.from === D.meta.month_start ? 'MTD' : day(rg.from) + ' to ' + day(rg.to);
     function mtd(label, exp, act, f) { return exp ? '<div class="mtd"><b>' + label + ' ' + f(exp) + '</b>' + (act != null ? ' · done ' + f(act) + ' = <b>' + pct(act / exp) + '</b>' : '') + '</div>' : ''; }
     if (!D.meta.closed) h += '<div class="banner">Month in progress: scores show <b>earned points out of available points</b> and the final band is held back until month end and until every input and target is in (see <a href="#" data-tabgo="checks">Data &amp; checks</a>). Range: <b>' + dayName(rg.from) + ' ' + day(rg.from) + ' to ' + dayName(rg.to) + ' ' + day(rg.to) + '</b>' + (pr ? ' · compared with ' + pr.label + ' (' + day(pr.from) + ' to ' + day(pr.to) + ')' : '') + '.</div>';
-    function tile(k, v, sub, cls) { return '<div class="tile ' + (cls || '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + sub + '</div></div>'; }
+    var wgreen = (D.config && D.config.walkin_conversion_green) || 0.6;
+    function tile(k, v, sub, cls, st) {
+      var lab = st === true ? '<div class="stat">Controlled / On Track</div>' : st === false ? '<div class="stat">Critical / Below Target</div>' : '';
+      return '<div class="tile ' + (cls || '') + (st === true ? ' ok' : st === false ? ' bad' : '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + sub + '</div>' + lab + '</div>';
+    }
     h += '<div class="grid tiles">' +
       tile('Target (month)', lakh(T.target), vs.length + ' store' + (vs.length > 1 ? 's' : '') + (T.expected ? '<div class="mtd"><b>Target ' + rl + ' ' + lakh(T.expected) + '</b></div>' : ''), 't1') +
-      tile('Billed (RTS − returns)', lakh(T.billed), (T.target ? pct(T.billed / T.target) + ' of target' : '') + (T.expected ? ' · ' + paceChip(T.billed / T.expected) : '') + (T.hasPrev ? cmp(T.billed, T.pBilled, lakh) : '') + mtd('Should be ' + rl, T.expected, T.billed, lakh), 't1') +
+      tile('Billed (RTS − returns)', lakh(T.billed), (T.target ? pct(T.billed / T.target) + ' of target' : '') + (T.expected ? ' · ' + paceChip(T.billed / T.expected) : '') + (T.hasPrev ? cmp(T.billed, T.pBilled, lakh) : '') + mtd('Should be ' + rl, T.expected, T.billed, lakh), 't1', T.expected ? T.billed / T.expected >= 1 : undefined) +
+      tile('MTD sales achievement', T.expected ? pct(T.billed / T.expected) : '–', 'Target: 100% · ' + rl, 't1', T.expected ? T.billed / T.expected >= 1 : undefined) +
       tile('RTS', lakh(T.rts), 'Delivered and billed' + (T.hasPrev ? cmp(T.rts, T.pRts, lakh) : ''), 't1') +
       tile('Returns', lakh(T.ret), 'Billed returns', 't1') +
-      tile('Orders', int(T.orders), 'Distinct RTS invoices' + (T.hasPrev ? cmp(T.orders, T.pOrders, int) : '') + mtd('Should be ' + rl, T.oExp, T.orders, function (v) { return int(Math.round(v)); }), 't2') +
-      tile('AOV', inr(T.orders ? T.billed / T.orders : null), 'Billed ÷ orders' + (T.hasPrev && T.pOrders ? cmp(T.billed / T.orders, T.pBilled / T.pOrders, inr) : '') + (T.atvAll && T.atvWn ? mtd('Target', T.atvW / T.atvWn, T.orders ? T.billed / T.orders : null, inr) : ''), 't2') +
+      tile('Orders', int(T.orders), 'Distinct RTS invoices' + (T.hasPrev ? cmp(T.orders, T.pOrders, int) : '') + mtd('Should be ' + rl, T.oExp, T.orders, function (v) { return int(Math.round(v)); }), 't2', T.oExp ? T.orders / T.oExp >= 1 : undefined) +
+      tile('AOV', inr(T.orders ? T.billed / T.orders : null), 'Billed ÷ orders' + (T.hasPrev && T.pOrders ? cmp(T.billed / T.orders, T.pBilled / T.pOrders, inr) : '') + (T.atvAll && T.atvWn ? mtd('Target', T.atvW / T.atvWn, T.orders ? T.billed / T.orders : null, inr) : ''), 't2', T.atvAll && T.atvWn && T.orders ? T.billed / T.orders >= T.atvW / T.atvWn : undefined) +
       tile('Walk-in target', int(T.wT), 'Month target' + mtd('Should be ' + rl, T.wExp, null, function (v) { return int(Math.round(v)); }), 't2') +
-      tile('Walk-ins', int(T.walkins), int(T.ev) + ' event walk-ins removed' + (T.hasPrev ? cmp(T.walkins, T.pWalk, int) : '') + mtd('Should be ' + rl, T.wExp, T.walkins, function (v) { return int(Math.round(v)); }), 't2') +
+      tile('Walk-ins', int(T.walkins), int(T.ev) + ' event walk-ins removed' + (T.hasPrev ? cmp(T.walkins, T.pWalk, int) : '') + mtd('Should be ' + rl, T.wExp, T.walkins, function (v) { return int(Math.round(v)); }), 't2', T.wExp ? T.walkins / T.wExp >= 1 : undefined) +
       tile('Buyer reviews', RV ? (RV.customers ? bigChip(RV.reviews / RV.customers, 'good') : '–') : '–', RV ? int(RV.reviews) + ' Google reviews ÷ ' + int(RV.customers) + ' unique customers · ' + rl : 'No review data for these stores', 't2') +
-      tile('Walk-in conversion', T.walkins ? bigChip(T.orders / T.walkins, walkCls(T.orders / T.walkins)) : '–', 'Orders ÷ walk-ins · green from 60%<div class="mtd"><b>Target 60%</b>' + (T.walkins ? ' · now <b>' + pct(T.orders / T.walkins) + '</b>' : '') + '</div>', 't2') +
+      tile('Walk-in conversion', T.walkins ? bigChip(T.orders / T.walkins, walkCls(T.orders / T.walkins)) : '–', 'Orders ÷ walk-ins · green from 60%<div class="mtd"><b>Target 60%</b>' + (T.walkins ? ' · now <b>' + pct(T.orders / T.walkins) + '</b>' : '') + '</div>', 't2', T.walkins ? T.orders / T.walkins >= wgreen : undefined) +
       tile('MTO pending', lakh(T.mtoOpen), int(T.mtoOpenDocs) + ' orders booked, not yet billed', 't3') +
       tile('Live inventory', lakh(T.inv), int(T.qty) + ' pcs · PP Inventory Margin tab', 't4') +
-      tile('Calls dialled', int(T.calls), int(T.conn) + ' connected (' + (T.calls ? pct(T.conn / T.calls) : '–') + ')' + mtd('Target ' + rl, T.callT, T.calls, int), 't5') +
+      tile('Calls dialled', int(T.calls), int(T.conn) + ' connected (' + (T.calls ? pct(T.conn / T.calls) : '–') + ')' + mtd('Target ' + rl, T.callT, T.calls, int), 't5', T.callT ? T.calls / T.callT >= 1 : undefined) +
       tile('Talk time', fmtTalk(T.talk), 'FreJun, answered calls', 't5') + '</div>';
     return h;
   }
@@ -409,14 +459,13 @@
 
   // ---------- date range (shared by Daily pace and Weekly review) ----------
   function applyPreset(p) {
-    var m = D.meta, thr = m.data_through, w = E.weekBounds(D, thr);
-    if (p === 'mtd') { state.from = m.month_start; state.to = thr; }
-    else if (p === 'this') { state.from = w.from; state.to = thr; }
-    else {                                   // last completed Thursday-Wednesday week
-      var wedEnd = E.addDays(w.thu, -1);
-      if (wedEnd < m.month_start) { state.from = m.month_start; state.to = thr; }
-      else { var lw = E.weekBounds(D, wedEnd); state.from = lw.from; state.to = lw.to; }
+    if (p === 'mtd') {                        // the selected month, start to its last data day
+      if (D.parts) useData(ALL.months[state.month]);
+      state.from = D.meta.month_start; state.to = D.meta.data_through; return;
     }
+    var thu = E.weekStart(MAX_DAY);           // weeks are Thursday to Wednesday and may cross a month end
+    if (p === 'this') setRange(thu, MAX_DAY);
+    else setRange(E.addDays(thu, -7), E.addDays(thu, -1));   // last completed week
   }
   function dayName(d) { return new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }); }
   function rangeLabel(f, t) {   // "Thu 05 – Wed 11 Nov"
@@ -424,15 +473,17 @@
     return dayName(f) + ' ' + (same ? fm.slice(0, 2) : fm) + ' – ' + dayName(t) + ' ' + tm;
   }
   function rangeBar() {
-    var r = E.clampRange(D, state.from, state.to), w = E.weekBounds(D, D.meta.data_through);
-    var mopts = Object.keys(ALL.months).sort().reverse().map(function (m) { return '<option value="' + m + '"' + (m === state.month ? ' selected' : '') + '>' + m + '</option>'; }).join('');
+    var r = E.clampRange(D, state.from, state.to), w = { from: E.weekStart(MAX_DAY) };
+    var mopts = (D.parts ? '<option value="" selected>' + esc(monthName(D.parts[0].meta.month) + ' – ' + monthName(state.month)) + '</option>' : '') +
+      AVAIL.slice().reverse().map(function (m) { return '<option value="' + m + '"' + (!D.parts && m === state.month ? ' selected' : '') + '>' + monthName(m) + '</option>'; }).join('');
     var storeRow = '<div class="frow"><b class="flab">Stores</b><button class="chipbtn' + (state.sel.length ? '' : ' on') + '" data-sel="ALL">All stores</button>' + D.stores.map(function (x) { return '<button class="chipbtn' + (state.sel.indexOf(x.id) >= 0 ? ' on' : '') + '" data-sel="' + x.id + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
     return '<div class="card noprint filter">' +
-      '<div class="frow"><div class="fg"><b class="flab">Date range</b><input type="date" id="rFrom" value="' + r.from + '" min="' + D.meta.month_start + '" max="' + D.meta.data_through + '"><span class="muted">to</span><input type="date" id="rTo" value="' + r.to + '" min="' + D.meta.month_start + '" max="' + D.meta.data_through + '"></div>' +
+      '<div class="frow"><div class="fg"><b class="flab">Date range</b><input type="date" id="rFrom" value="' + r.from + '" min="' + MIN_DAY + '" max="' + MAX_DAY + '"><span class="muted">to</span><input type="date" id="rTo" value="' + r.to + '" min="' + MIN_DAY + '" max="' + MAX_DAY + '"></div>' +
       '<div class="fg"><b class="flab">Month</b><select id="monthSel">' + mopts + '</select></div>' +
       '<div class="fg"><b class="flab">Compare</b><select id="cmpSel"><option value="off"' + (state.cmp === 'off' ? ' selected' : '') + '>No comparison</option><option value="month"' + (state.cmp === 'month' ? ' selected' : '') + '>Same days last month</option><option value="week"' + (state.cmp === 'week' ? ' selected' : '') + '>Previous period (7-day range = previous week)</option></select></div>' +
       '<div class="fg right"><button class="btn" id="xlsxBtn">⬇ Download Excel</button></div></div>' +
       '<div class="frow"><b class="flab">Quick range</b><button class="btn ghost" data-preset="mtd">Month to date</button><button class="btn ghost" data-preset="last">Last week (Thu–Wed)</button><button class="btn ghost" data-preset="this">This week so far (from ' + day(w.from) + ')</button></div>' +
+      (state.loading ? '<div class="banner info">' + esc(state.loading) + '</div>' : '') + (state.loadErr ? '<div class="banner warn">' + esc(state.loadErr) + '</div>' : '') +
       storeRow + '<div class="muted small fnote">' + dayName(r.from) + ' ' + day(r.from) + ' → ' + dayName(r.to) + ' ' + day(r.to) + ' · everything below (RTS, returns, billed, MTO, orders, walk-ins, scores) follows this range · weeks run Thursday to Wednesday · data through ' + day(D.meta.data_through) + ' · inventory is always the latest stock</div></div>';
   }
 
@@ -521,11 +572,104 @@
         (NOSELL[x.id] ? '<td class="n">' + (v.sixMonthSales != null ? lakh(v.sixMonthSales) : '–') + '</td><td class="n">' + (ceil != null ? lakh(ceil) : '–') + '</td><td colspan="3"><span class="muted small">Selling value not shown for this store</span></td>' : ceil == null ? '<td colspan="5"><span class="chip neutral">○ Pending</span> <span class="small muted">' + esc(r.reason || 'Sales history incomplete') + '</span></td>' :
           '<td class="n">' + lakh(v.sixMonthSales) + '</td><td class="n">' + lakh(ceil) + '</td><td>' + meter(v.sellValue / (ceil * 2), 0.5) + '</td><td class="n">' + (exc > 0 ? lakh(exc) : '0') + '</td><td class="n">' + pct(exc / ceil, 1) + '</td>') + '</tr>';
     });
-    h += '<tr class="total"><td>All stores</td><td class="n">' + int(tot.pcs) + '</td><td class="n">' + lakh(tot.stock) + '</td><td class="n">' + lakh(tot.sell) + '</td><td colspan="5"></td></tr></tbody></table></div><div class="small muted" style="margin-top:8px">The black tick in the bar is the ceiling; the bar runs to twice the ceiling. Stock value excludes Repair, Reserved Against Order, Vendor Return, Melting Stock, Lost In Transit and allocated lines. "New Stores" stock is Kondapur.</div></div>';
+    h += '<tr class="total"><td>All stores</td><td class="n">' + int(tot.pcs) + '</td><td class="n">' + lakh(tot.stock) + '</td><td class="n">' + lakh(tot.sell) + '</td><td colspan="5"></td></tr></tbody></table></div><div class="small muted" style="margin-top:8px">The black tick in the bar is the ceiling; the bar runs to twice the ceiling. Stock value excludes Repair, Reserved Against Order, Vendor Return, Melting Stock, Lost In Transit and allocated lines.</div></div>';
     var v = SC[state.store].inventory;
     h += '<div class="card"><h3>' + esc(SC[state.store].store.name) + ' — sales base by month</h3><div class="tw"><table class="nofreeze"><thead><tr>' + D.meta.history_window.map(function (m) { return '<th class="n">' + m + '</th>'; }).join('') + '<th class="n">Six-month total</th><th>First sale</th></tr></thead><tbody><tr>' +
       D.meta.history_window.map(function (m) { return '<td class="n">' + (v.months[m] == null ? '<span class="muted">no sales</span>' : lakh(v.months[m])) + '</td>'; }).join('') + '<td class="n"><b>' + (v.sixMonthSales == null ? 'Pending' : lakh(v.sixMonthSales)) + '</b></td><td>' + (v.firstSale ? day(v.firstSale) + ' ' + v.firstSale.slice(0, 4) : '–') + '</td></tr></tbody></table></div></div>';
     return h;
+  }
+
+
+  // ---------- More KPIs (UPT, MoM, turnover, categories, customers, diamonds, ageing, top lists) ----------
+  function sgnPct(p) { return p == null ? '–' : (p >= 0 ? '▲ ' : '▼ ') + Math.abs(p * 100).toFixed(1) + '%'; }
+  function statChip(ok, txt) { return '<span class="chip big ' + (ok ? 'good' : 'crit') + '">' + txt + '</span>'; }
+  var IDEAL_TURN = 6;
+  function kpiSet(ids, rg) {
+    return { upt: E.uptStats(D, ids, rg.from, rg.to), mom: E.momStats(D, ids, rg.from, rg.to), sch: E.schemeStats(D, ids, rg.from, rg.to), nr: E.newRepeat(D, ids, rg.from, rg.to),
+      ag: E.ageingStats(D, ids), to: E.turnoverStats(D, ids), cs: E.catSales(D, ids, rg.from, rg.to) };
+  }
+  function viewKpis() {
+    var vs = visibleStores(), ids = vs.map(function (x) { return x.id; }), rg = E.clampRange(D, state.from, state.to);
+    var rl = rg.from === D.meta.month_start ? 'MTD' : day(rg.from) + ' to ' + day(rg.to), K = kpiSet(ids, rg), h = '';
+    if (!D.sales_cat || !D.buyer_sales || !D.ageing) return '<div class="banner">This month was saved before these KPIs existed. Pick the latest month, or ask for the month to be rebuilt.</div>';
+    function tile(k, v, s, st, cls) {
+      var lab = st === true ? '<div class="stat">Controlled / On Track</div>' : st === false ? '<div class="stat">Critical / Below Target</div>' : '';
+      return '<div class="tile ' + (cls || 't2') + (st === true ? ' ok' : st === false ? ' bad' : '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div>' + lab + '</div>';
+    }
+    var m = K.mom, ag = K.ag, nr = K.nr, to = K.to;
+    h += '<div class="grid tiles">' +
+      tile('UPT · units per transaction', K.upt.upt == null ? '–' : K.upt.upt.toFixed(2), int(K.upt.pieces) + ' pieces ÷ ' + int(K.upt.invoices) + ' invoices · ' + rl, undefined, 't1') +
+      tile('MoM growth', m.mom == null ? '–' : sgnPct(m.mom), lakh(m.cur) + ' vs ' + lakh(m.prev) + ' same days last month' + (m.yoy != null ? '<div class="mtd"><b>YoY ' + sgnPct(m.yoy) + '</b> · ' + lakh(m.ly) + ' last year</div>' : ''), m.mom == null ? undefined : m.mom >= 0, 't1') +
+      tile('Stock turnover', to.x == null ? '–' : to.x.toFixed(1) + '×', to.x == null ? 'Needs six months of sales history' : 'Annualised six-month sales ÷ stock at selling value · ideal ' + IDEAL_TURN + '×' + (to.stores < to.of ? ' · ' + to.stores + ' of ' + to.of + ' stores' : ''), to.x == null ? undefined : to.x >= IDEAL_TURN, 't4') +
+      tile('New customers', nr.newPct == null ? '–' : pct(nr.newPct), int(nr.newN) + ' of ' + int(nr.total) + ' buyers · ' + (nr.newSalesPct == null ? '–' : pct(nr.newSalesPct)) + ' of sales', undefined, 't2') +
+      tile('Repeat customers', nr.repPct == null ? '–' : pct(nr.repPct), int(nr.repN) + ' of ' + int(nr.total) + ' buyers · ' + (nr.repSalesPct == null ? '–' : pct(nr.repSalesPct)) + ' of sales', undefined, 't2') +
+      tile('Diamond carat sold', K.cs.total.dia.toFixed(1) + ' ct', 'Net of returns · ' + rl + ' · ' + (K.cs.total.net ? lakh(K.cs.total.net) : '–') + ' net sales', undefined, 't3') +
+      tile('Ageing stock above 180 days', int(ag.overPcs) + ' pcs', lakh(ag.overCost) + ' cost · ' + pct(ag.overPcsPct) + ' of pieces · ' + pct(ag.overCostPct) + ' of value', undefined, 't4') +
+      tile('Scheme enrolments', int(K.sch.n), K.sch.avg == null ? 'No enrolments in range' : 'Average scheme value ' + inr(K.sch.avg), undefined, 't5') + '</div>';
+
+    // store wise table
+    h += '<div class="card"><h3>Store wise <small>' + dayName(rg.from) + ' ' + day(rg.from) + ' to ' + dayName(rg.to) + ' ' + day(rg.to) + ' · follows the date range and store filter</small></h3><div class="tw"><table class="compact"><thead><tr><th>Store</th><th class="n">UPT</th><th class="n">MoM growth</th><th class="n">Stock turnover</th><th class="n">Schemes</th><th class="n">Avg scheme value</th><th class="n">New %</th><th class="n">Repeat %</th><th class="n">Diamond ct</th><th class="n">Ageing &gt;180d pcs</th><th class="n">Ageing &gt;180d value</th><th class="n">% of pieces</th><th class="n">% of value</th></tr></thead><tbody>';
+    function row(label, k) {
+      var o = k.to, a = k.ag;
+      return '<td class="n">' + (k.upt.upt == null ? '–' : k.upt.upt.toFixed(2)) + '</td><td class="n">' + (k.mom.mom == null ? '–' : statChip(k.mom.mom >= 0, sgnPct(k.mom.mom)) + (k.mom.yoy != null ? '<div class="small muted">YoY ' + sgnPct(k.mom.yoy) + '</div>' : '')) + '</td>' +
+        '<td class="n">' + (o.x == null ? '<span class="muted small">needs 6 months</span>' : statChip(o.x >= IDEAL_TURN, o.x.toFixed(1) + '×')) + '</td>' +
+        '<td class="n">' + int(k.sch.n) + '</td><td class="n">' + (k.sch.avg == null ? '–' : inr(k.sch.avg)) + '</td>' +
+        '<td class="n">' + (k.nr.newPct == null ? '–' : pct(k.nr.newPct)) + '<div class="small muted">' + int(k.nr.newN) + '</div></td><td class="n">' + (k.nr.repPct == null ? '–' : pct(k.nr.repPct)) + '<div class="small muted">' + int(k.nr.repN) + '</div></td>' +
+        '<td class="n">' + k.cs.total.dia.toFixed(1) + '</td><td class="n">' + int(a.overPcs) + '</td><td class="n">' + lakh(a.overCost) + '</td><td class="n">' + (a.overPcsPct == null ? '–' : pct(a.overPcsPct)) + '</td><td class="n">' + (a.overCostPct == null ? '–' : pct(a.overCostPct)) + '</td>';
+    }
+    vs.forEach(function (x) { h += '<tr class="click" data-open="' + x.id + '"><td><b>' + esc(x.name) + '</b></td>' + row(x.name, kpiSet([x.id], rg)) + '</tr>'; });
+    h += '<tr class="total"><td>PAN India (selected)</td>' + row('All', K) + '</tr></tbody></table></div>' +
+      '<div class="small muted" style="margin-top:8px">UPT = pieces on Rts invoices ÷ Rts invoices. MoM = billed revenue against the same day numbers of last month (YoY only for stores with a year of sales). Stock turnover = six-month sales × 2 ÷ stock at selling value; stores with under six months of sales show no ratio. New = first purchase at a Lucira store falls in the range, repeat = bought before it. Ageing = days since the stock document date in Live_inventory, as of ' + esc(D.ageing_asof || '') + ', not-sellable and allocated lines left out.</div></div>';
+
+    // category contribution
+    var cats = Object.keys(K.cs.cats).sort(function (a, b) { return K.cs.cats[b].net - K.cs.cats[a].net; });
+    h += '<div class="card"><h3>Category-wise sales and diamond carats <small>' + rl + ' · ' + (state.sel.length ? vs.map(function (x) { return esc(x.name); }).join(', ') : 'all stores') + '</small></h3><div class="tw"><table><thead><tr><th>Category</th><th class="n">Net sales</th><th>Contribution to net sales</th><th class="n">Pieces</th><th class="n">Diamond ct</th><th>Share of diamond ct</th></tr></thead><tbody>';
+    cats.forEach(function (c) {
+      var o = K.cs.cats[c], sp = K.cs.total.net ? o.net / K.cs.total.net : null, dp = K.cs.total.dia > 0 ? o.dia / K.cs.total.dia : null;
+      h += '<tr><td><b>' + esc(c) + '</b></td><td class="n">' + lakh(o.net) + '</td><td>' + (sp == null ? '–' : pct(sp) + meter(Math.max(0, sp))) + '</td><td class="n">' + int(o.pcs) + '</td><td class="n">' + o.dia.toFixed(1) + '</td><td>' + (o.dia > 0 && dp != null ? pct(dp) + meter(Math.max(0, dp)) : '–') + '</td></tr>';
+    });
+    if (!cats.length) h += '<tr><td colspan="6" class="muted">No sales in this range.</td></tr>';
+    h += '<tr class="total"><td>Total</td><td class="n">' + lakh(K.cs.total.net) + '</td><td></td><td class="n">' + int(K.cs.total.pcs) + '</td><td class="n">' + K.cs.total.dia.toFixed(1) + '</td><td></td></tr></tbody></table></div><div class="small muted" style="margin-top:8px">Category = the ERP item type. Net sales and carats are after billed returns; pieces are Rts pieces.</div></div>';
+
+    // ageing buckets
+    h += '<div class="card"><h3>Stock ageing by store <small>pieces and cost value by days since the stock document date, as of ' + esc(D.ageing_asof || '') + '</small></h3><div class="tw"><table class="compact"><thead><tr><th>Store</th><th class="n">0–90 days</th><th class="n">91–180 days</th><th class="n">181–365 days</th><th class="n">Over 365 days</th><th class="n">Total</th><th class="n">Above 180 days</th></tr></thead><tbody>';
+    function agRow(a) {
+      return ['b1', 'b2', 'b3', 'b4'].map(function (b) { return '<td class="n">' + int(a.b[b][0]) + ' <span class="muted small">' + lakh(a.b[b][1]) + '</span></td>'; }).join('') + '<td class="n"><b>' + int(a.pcs) + '</b> <span class="muted small">' + lakh(a.cost) + '</span></td><td class="n"><b>' + int(a.overPcs) + '</b> <span class="muted small">' + lakh(a.overCost) + ' · ' + (a.overPcsPct == null ? '–' : pct(a.overPcsPct)) + '</span></td>';
+    }
+    vs.forEach(function (x) { h += '<tr><td><b>' + esc(x.name) + '</b></td>' + agRow(E.ageingStats(D, [x.id])) + '</tr>'; });
+    h += '<tr class="total"><td>PAN India (selected)</td>' + agRow(ag) + '</tr></tbody></table></div></div>';
+
+    // top 20 customers and styles
+    var st = state.topStore || 'ALL';
+    h += '<div class="card"><h3>Top 20 customers and styles <small>' + dayName(rg.from) + ' ' + day(rg.from) + ' to ' + dayName(rg.to) + ' ' + day(rg.to) + '</small></h3><div class="row"><label>Store <select id="topStoreSel"><option value="ALL">PAN India</option>' +
+      D.stores.map(function (x) { return '<option value="' + x.id + '"' + (st === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select></label>' +
+      (state.role === 'admin' ? '<button class="btn" id="loadTopC">Load top 20 customers</button>' : '<span class="muted small">Top customers (names and mobiles) are visible to the owner only.</span>') + '<button class="btn" id="loadTopS">Load top 20 styles</button></div>';
+    function topBox(t, render) {
+      if (!t) return '';
+      if (t.loading) return '<div class="muted small" style="margin:10px 0">Loading…</div>';
+      if (t.error) return '<div class="banner" style="margin:10px 0">Could not load: ' + esc(t.error) + '</div>';
+      return render(t.rows || []);
+    }
+    h += topBox(state.topC, function (rows) {
+      var o = '<h4 style="margin:14px 0 6px">Top customers · ' + esc(state.topCStore || '') + '</h4><div class="tw"><table class="compact"><thead><tr><th>#</th><th>Customer</th><th>Mobile</th><th>Store</th><th class="n">Purchase value</th><th class="n">Purchases</th><th class="n">ATV</th><th>Last purchase</th></tr></thead><tbody>';
+      rows.forEach(function (r, i) { o += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.name || '–') + '</b></td><td>' + esc(r.mobile || '–') + '</td><td>' + esc(r.stores || '') + '</td><td class="n">' + inr(r.net) + '</td><td class="n">' + int(r.invoices) + '</td><td class="n">' + inr(r.invoices ? r.net / r.invoices : null) + '</td><td>' + esc(String(r.last_purchase || '').slice(0, 10)) + '</td></tr>'; });
+      return o + (rows.length ? '' : '<tr><td colspan="8" class="muted">No purchases in this range.</td></tr>') + '</tbody></table></div>';
+    });
+    h += topBox(state.topS, function (rows) {
+      var o = '<h4 style="margin:14px 0 6px">Top styles · ' + esc(state.topSStore || '') + '</h4><div class="tw"><table class="compact"><thead><tr><th>#</th><th>Style</th><th>Name</th><th>Category</th><th class="n">Quantity sold</th><th class="n">Sales value</th><th class="n">Stock available</th></tr></thead><tbody>';
+      rows.forEach(function (r, i) { o += '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.style_code) + '</b></td><td>' + esc(r.name || '–') + '</td><td>' + esc(r.cat || '–') + '</td><td class="n">' + int(r.qty) + '</td><td class="n">' + inr(r.net) + '</td><td class="n">' + (r.stock > 0 ? int(r.stock) : '<span class="chip crit">out of stock</span>') + '</td></tr>'; });
+      return o + (rows.length ? '' : '<tr><td colspan="7" class="muted">No sales in this range.</td></tr>') + '</tbody></table></div>';
+    });
+    h += '<div class="small muted" style="margin-top:8px">Customers = distinct mobile, purchase value after returns, purchases = Rts invoices. Styles = ERP style code, quantity and value after returns, stock = pieces now in the selected stores (not-sellable and allocated lines left out).</div></div>';
+    return h;
+  }
+  function loadTop(kind) {
+    var rg = E.clampRange(D, state.from, state.to), st = state.topStore || 'ALL', key = kind === 'C' ? 'topC' : 'topS';
+    state[key] = { loading: true }; render();
+    fetch('/api/top-' + (kind === 'C' ? 'customers' : 'styles') + '?from=' + rg.from + '&to=' + rg.to + '&store=' + encodeURIComponent(st), { credentials: 'same-origin' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) { state[key] = res.ok ? res.j : { error: res.j.error || 'error' }; state[key + 'Store'] = st === 'ALL' ? 'PAN India' : (D.stores.filter(function (x) { return x.id === st; })[0] || {}).name; render(); })
+      .catch(function (e) { state[key] = { error: String(e) }; render(); });
   }
 
   // ---------- Calling by store and agent ----------
@@ -575,13 +719,16 @@
       '<div class="tile"><div class="k">Unassigned revenue</div><div class="v">' + lakh(j.unassigned) + '</div><div class="s">Invoices with no seller on POS</div></div>' +
       '<div class="tile"><div class="k">Returns (store level)</div><div class="v">' + lakh(j.returns) + '</div><div class="s">Not charged back to a JC in V1</div></div>' +
       '<div class="tile"><div class="k">Revenue per selling JC</div><div class="v">' + lakh(j.perSeller) + '</div><div class="s">Per head, not per FTE — roster hours are not connected</div></div></div>';
-    h += '<div class="card"><h3>Sales by primary seller <small>from the POS invoice · month to date · follows the store filter at the top</small></h3><div class="tw"><table><thead><tr><th>JC</th><th>Store</th><th class="n">Invoices</th><th class="n">Buyers</th><th class="n">Revenue credited</th><th>Share of total</th><th class="n">Avg invoice value</th><th class="n">Schemes enrolled</th><th class="n">Calls dialled</th><th class="n">Connected</th><th class="n">Talk time</th><th class="n">Generated visits</th></tr></thead><tbody>';
+    h += '<div class="card"><h3>Sales by primary seller <small>from the POS invoice · month to date · follows the store filter at the top</small></h3><div class="tw"><table><thead><tr><th>JC</th><th>Store</th><th>SM</th><th class="n">Invoices</th><th class="n">Buyers</th><th class="n">Revenue credited</th><th class="n">Target till date</th><th>Achievement</th><th class="n">Month target</th><th class="n">Gap to month target</th><th>Share of total</th><th class="n">Avg invoice value</th><th class="n">Schemes enrolled</th><th class="n">Calls dialled</th><th class="n">Connected</th><th class="n">Talk time</th><th class="n">Generated visits</th></tr></thead><tbody>';
     j.sellers.forEach(function (s) {
-      h += '<tr><td><b>' + esc(s.name) + '</b></td><td>' + esc(s.storeName) + '</td><td class="n">' + int(s.invoices) + '</td><td class="n">' + int(s.buyers) + '</td><td class="n">' + lakh(s.net) + '</td><td>' + pct(s.net / (j.credited + j.unassigned)) + meter(s.net / (j.credited + j.unassigned)) + '</td><td class="n">' + lakh(s.net / s.invoices) + '</td><td class="n">' + int(s.schemes) + '</td>' + (function () { var c = callsForJC(s.store, s.name, D.meta.month_start, D.meta.data_through); return c ? '<td class="n">' + int(c.calls) + '</td><td class="n">' + int(c.conn) + '</td><td class="n">' + fmtTalk(c.talk) + '</td>' : '<td class="n"><span class="muted">–</span></td><td class="n"><span class="muted">–</span></td><td class="n"><span class="muted">–</span></td>'; })() + '<td class="n"><span class="muted">no data</span></td></tr>';
+      var tg = s.target, ach = tg && tg.mtd > 0 ? s.net / tg.mtd : null;
+      h += '<tr><td><b>' + esc(s.name) + '</b>' + (s.noSales ? ' <span class="muted">no sale yet</span>' : '') + '</td><td>' + esc(s.storeName) + '</td><td>' + esc(s.sm || '') + '</td><td class="n">' + int(s.invoices) + '</td><td class="n">' + int(s.buyers) + '</td><td class="n">' + lakh(s.net) + '</td>' +
+        (tg ? '<td class="n">' + lakh(tg.mtd) + '</td><td><span class="chip ' + (ach >= 1 ? 'good' : ach >= 0.8 ? 'warn' : 'crit') + '">' + pct(ach) + '</span></td><td class="n">' + lakh(tg.month) + '</td><td class="n">' + lakh(Math.max(0, tg.month - s.net)) + '</td>' : '<td class="n"><span class="muted">–</span></td><td><span class="muted">no target</span></td><td class="n"><span class="muted">–</span></td><td class="n"><span class="muted">–</span></td>') +
+        '<td>' + pct(s.net / (j.credited + j.unassigned)) + meter(s.net / (j.credited + j.unassigned)) + '</td><td class="n">' + (s.invoices ? lakh(s.net / s.invoices) : '–') + '</td><td class="n">' + int(s.schemes) + '</td>' + (function () { var c = callsForJC(s.store, s.name, D.meta.month_start, D.meta.data_through); return c ? '<td class="n">' + int(c.calls) + '</td><td class="n">' + int(c.conn) + '</td><td class="n">' + fmtTalk(c.talk) + '</td>' : '<td class="n"><span class="muted">–</span></td><td class="n"><span class="muted">–</span></td><td class="n"><span class="muted">–</span></td>'; })() + '<td class="n"><span class="muted">no data</span></td></tr>';
     });
-    if (!j.sellers.length) h += '<tr><td colspan="12" class="muted">No billed invoices this month.</td></tr>';
-    h += '<tr class="total"><td>Reconciliation: credited ' + lakh(j.credited) + ' + unassigned ' + lakh(j.unassigned) + ' + returns ' + lakh(j.returns) + '</td><td colspan="3"></td><td class="n">' + lakh(j.credited + j.unassigned + j.returns) + '</td><td colspan="7">POS net billed ' + lakh(j.posRevenue) + ' ' + (Math.abs(j.reconGap) < 1 ? '<span class="chip good">● ties</span>' : '<span class="chip crit">■ gap ' + lakh(j.reconGap) + '</span>') + '</td></tr></tbody></table></div>' +
-      '<div class="small muted" style="margin-top:8px">Generated-visit credit needs a check-in that records the assisting JC and the outreach that caused it; the current walk-in log has neither field, so the column stays empty rather than showing zero. Calls are the FreJun calls tagged with that agent name (month to date); a dash means the shared store login is not tagged per agent, so the calls cannot be split by person. JC revenue and visit targets are not set yet.</div></div>';
+    if (!j.sellers.length) h += '<tr><td colspan="16" class="muted">No billed invoices this month.</td></tr>';
+    h += '<tr class="total"><td>Reconciliation: credited ' + lakh(j.credited) + ' + unassigned ' + lakh(j.unassigned) + ' + returns ' + lakh(j.returns) + '</td><td colspan="4"></td><td class="n">' + lakh(j.credited + j.unassigned + j.returns) + '</td><td colspan="10">POS net billed ' + lakh(j.posRevenue) + ' ' + (Math.abs(j.reconGap) < 1 ? '<span class="chip good">● ties</span>' : '<span class="chip crit">■ gap ' + lakh(j.reconGap) + '</span>') + '</td></tr></tbody></table></div>' +
+      '<div class="small muted" style="margin-top:8px">Generated-visit credit needs a check-in that records the assisting JC and the outreach that caused it; the current walk-in log has neither field, so the column stays empty rather than showing zero. Calls are the FreJun calls tagged with that agent name (month to date); a dash means the shared store login is not tagged per agent, so the calls cannot be split by person. JC revenue targets come from the Google Sheet tab JC wise target (day-wise); the JC is matched to the POS employee name inside the same store. Jayanagar is not on the dashboard yet. Visit targets are not set.</div></div>';
     return h;
   }
 
@@ -687,7 +834,7 @@
       '<li><b>Buyer-review and repeat-buyer targets</b>: not set, so those 10 points cannot be earned yet.</li>' +
       '<li><b>Buyer review collection</b>: no source table. Google review counts are not tied to buyers and there is no daily review history yet, so the review-rate score needs the owner Excel.</li>' +
       '<li><b>Trading calendars</b>: every calendar day is a trading day until closures are listed.</li>' +
-      '<li><b>New Stores</b>: one group line (Kondapur + Aurevia Hyderabad). Allocate it to Store IDs before rating.</li>' +
+      '<li><b>Kondapur</b> = FKO + KON, <b>Somajiguda</b> = FHY (Aurevia), <b>HSR</b> = no ERP code yet.</li>' +
       '<li><b>Source owner and refresh frequency</b> for every metric.</li></ul></div>' +
       '<div class="card"><h3>How each number is built</h3><ul class="small">' +
       '<li><b>Billed</b>: Sales_overview_table, store channel, Rts minus Billed Returns, GST included, by transaction date.</li>' +
@@ -698,14 +845,14 @@
       '<li><b>Schemes</b>: confirmed, not cancelled enrolments by creation date.</li>' +
       '<li><b>Calls</b>: outbound calls from the store FreJun login, capped at ' + D.config.call_daily_cap + ' a day.</li>' +
       '<li><b>Inventory</b>: PP Inventory Margin tab, see the Inventory section.</li>' +
-      '<li><b>Chembur</b> = FCS plus the old CS1 code. <b>New Stores</b> = Kondapur and Aurevia.</li></ul></div></div>';
+      '<li><b>Chembur</b> = FCS plus the old CS1 code.</li></ul></div></div>';
     return h;
   }
 
   // ---------- Owner-only Excel upload ----------
   var NORM = function (t) { return String(t == null ? '' : t).toLowerCase().replace(/[^a-z0-9]/g, ''); };
   var STORE_ALIAS = (function () {
-    var m = { chembur: 'FCS', pune: 'PN1', noida: 'N18', borivali: 'BO1', paschimvihar: 'PV1', pashchimvihar: 'PV1', paschim: 'PV1', lajpat: 'LPN', lajpatnagar: 'LPN', malleshwaram: 'MAL', newstores: 'NEW', newstore: 'NEW', kondapur: 'NEW', hwiventures: 'FCS', cs1: 'FCS' };
+    var m = { chembur: 'FCS', pune: 'PN1', noida: 'N18', borivali: 'BO1', paschimvihar: 'PV1', pashchimvihar: 'PV1', paschim: 'PV1', lajpat: 'LPN', lajpatnagar: 'LPN', malleshwaram: 'MAL', kondapur: 'KON', somajiguda: 'FHY', somajigura: 'FHY', hsr: 'HSR', hwiventures: 'FCS', cs1: 'FCS' };
     D.stores.forEach(function (x) { m[NORM(x.id)] = x.id; m[NORM(x.name)] = x.id; x.codes.forEach(function (c) { m[NORM(c)] = x.id; }); });
     return m;
   });
@@ -961,11 +1108,12 @@
   }
 
   // ---------- render + events ----------
-  var TABS = [['dash', '📊 Dashboard'], ['score', '🏅 Score'], ['inventory', '📦 Inventory'], ['weekly', '📈 Weekly & projection'], ['daily', '📅 Daily'], ['checks', '✅ Data & checks'], ['insights', '💡 Key insights']];
+  var TABS = [['dash', '📊 Dashboard'], ['score', '🏅 Score'], ['inventory', '📦 Inventory'], ['kpis', '🧭 More KPIs'], ['weekly', '📈 Weekly & projection'], ['daily', '📅 Daily'], ['checks', '✅ Data & checks'], ['insights', '💡 Key insights']];
   var TAB_HTML = {
     dash: function () { return viewTiles() + viewStoreTable() + viewBreakup() + viewTrend() + '<h2 class="subh">Calling · ' + (state.sel.length ? visibleStores().map(function (x) { return esc(x.name); }).join(', ') : 'All stores') + '</h2>' + viewCalling() + '<h2 class="subh">JC360 · ' + (state.sel.length ? visibleStores().map(function (x) { return esc(x.name); }).join(', ') : 'All stores') + '</h2>' + viewJC(); },
     score: viewScore,
     inventory: function () { return storePills() + viewInventory(); },
+    kpis: viewKpis,
     weekly: viewWeekly,
     daily: function () { return storePills() + viewAmplyDaily() + viewActivities() + viewDaily(); },
     checks: viewChecks,
@@ -982,7 +1130,7 @@
     window.scrollTo(0, keep);
   }
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-tab],[data-tabgo],[data-store],[data-open],[data-inv],[data-scope],[data-preset],[data-sel],[data-cm],#aAdd,#aExport,#xlsxBtn,#tplTarget,#tplManual,#saveUpload,#amplyExport,#activityExport,#revDayExport'); if (!t) return;
+    var t = ev.target.closest('[data-tab],[data-tabgo],[data-store],[data-open],[data-inv],[data-scope],[data-preset],[data-sel],[data-cm],#aAdd,#aExport,#xlsxBtn,#tplTarget,#tplManual,#saveUpload,#amplyExport,#activityExport,#revDayExport,#loadTopC,#loadTopS'); if (!t) return;
     if (t.dataset.tab) { state.tab = t.dataset.tab; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.tabgo) { ev.preventDefault(); state.tab = t.dataset.tabgo; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.store) state.store = t.dataset.store;
@@ -999,6 +1147,8 @@
     else if (t.id === 'xlsxBtn') { exportExcel(); return; }
     else if (t.id === 'amplyExport') { exportAmply(); return; }
     else if (t.id === 'revDayExport') { exportRevDay(); return; }
+    else if (t.id === 'loadTopC') { loadTop('C'); return; }
+    else if (t.id === 'loadTopS') { loadTop('S'); return; }
     else if (t.id === 'activityExport') { exportActivity(); return; }
     else if (t.id === 'tplTarget') { downloadTemplate('target'); return; }
     else if (t.id === 'tplManual') { downloadTemplate('manual'); return; }
@@ -1016,12 +1166,13 @@
   });
   document.addEventListener('change', function (ev) {
     var id = ev.target.id;
-    if (id === 'metricSel') { state.metric = ev.target.value; render(); }
+    if (id === 'topStoreSel') { state.topStore = ev.target.value; state.topC = state.topS = null; render(); }
+    else if (id === 'metricSel') { state.metric = ev.target.value; render(); }
     else if (id === 'rFrom' || id === 'rTo') {
       var f = document.getElementById('rFrom').value, to = document.getElementById('rTo').value;
       if (f && to && f > to) { var x = f; f = to; to = x; }
-      state.from = f || null; state.to = to || null; render();
-    } else if (id === 'monthSel') { state.month = ev.target.value; load(); render(); } else if (id === 'cmpSel') { state.cmp = ev.target.value; render(); }
+      setRange(f || MIN_DAY, to || MAX_DAY);
+    } else if (id === 'monthSel') { if (ev.target.value) selectMonth(ev.target.value); } else if (id === 'cmpSel') { state.cmp = ev.target.value; render(); }
     else if (id === 'fileTarget' || id === 'fileManual' || id === 'fileAmply' || id === 'fileActivity' || id === 'fileRevDay') {
       var kind = id === 'fileTarget' ? 'target' : 'manual', file = ev.target.files[0]; if (!file) return;
       parseSheet(file, kind, function (err, rows) {

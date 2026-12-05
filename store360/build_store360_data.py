@@ -12,7 +12,7 @@ Usage:
 All scoring lives in store360_engine.js. This script only supplies facts.
 """
 import re
-import argparse, calendar, csv, datetime as dt, json, os, re, sys
+import argparse, calendar, csv, datetime as dt, hashlib, hmac, json, os, re, sys, time
 
 from google.cloud import bigquery
 
@@ -25,7 +25,7 @@ NON_SELLABLE_LOCATIONS = {"Repair", "Reserved Against Order", "Vendor Return", "
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 # Stable Store IDs = primary ERP company_code. CS1 (old CoCo Chembur) rolls into FCS,
-# Kondapur + Aurevia Hyderabad are the brief's "New Stores" group line.
+# Kondapur, Somajiguda and HSR are separate store lines (owner 2026-12-04).
 STORES = [
     {"id": "FCS", "name": "Chembur", "codes": ["FCS", "CS1"], "company_ids": [7, 2], "frejun": ["lcsbomchb"]},
     {"id": "PN1", "name": "Pune", "codes": ["PN1"], "company_ids": [4], "frejun": ["lcspnqjmr"]},
@@ -34,14 +34,16 @@ STORES = [
     {"id": "PV1", "name": "Paschim Vihar", "codes": ["PV1"], "company_ids": [8], "frejun": ["lcsdelpvh"]},
     {"id": "LPN", "name": "Lajpat", "codes": ["LPN"], "company_ids": [9], "frejun": ["lcsdelljn"]},
     {"id": "MAL", "name": "Malleshwaram", "codes": ["MAL"], "company_ids": [10], "frejun": ["lcsblrmal"]},
-    {"id": "NEW", "name": "New Stores", "codes": ["KON", "FHY"], "company_ids": [11, 12], "frejun": ["ljhydkdp"], "group": True},
+    {"id": "KON", "name": "Kondapur", "codes": ["KON", "FKO"], "company_ids": [11, 13], "frejun": ["ljhydkdp"]},   # FKO till 27 Nov, KON (Lakshyalakshmi LLP) from 28 Nov
+    {"id": "FHY", "name": "Somajiguda", "codes": ["FHY"], "company_ids": [12], "frejun": []},                       # Aurevia Retail LLP, Hyderabad
+    {"id": "HSR", "name": "HSR", "codes": ["HSR"], "company_ids": [-1], "frejun": []},                             # no ERP code yet; targets from the sheet
 ]
 
 
 def case_expr(col, key, cast=None):
     parts = []
     for s in STORES:
-        vals = ", ".join(repr(v) for v in s[key])
+        vals = ", ".join(repr(v) for v in s[key]) or "NULL"
         parts.append(f"WHEN {col} IN ({vals}) THEN '{s['id']}'")
     return "CASE " + " ".join(parts) + " END"
 
@@ -64,7 +66,9 @@ def queries(S, T, H0, gst, evre):
         SUM(IF(Fullfillment='Rts', gross_amount, 0))/{gst} rts_net,
         SUM(IF(Fullfillment='Billed Returns', gross_amount, 0))/{gst} ret_net,
         COUNT(DISTINCT IF(Fullfillment='Rts', document_no, NULL)) invoices,
-        COUNT(DISTINCT IF(Fullfillment='Billed Returns', document_no, NULL)) return_docs
+        COUNT(DISTINCT IF(Fullfillment='Billed Returns', document_no, NULL)) return_docs,
+        SUM(IF(Fullfillment='Rts' AND IFNULL(MTO_doc_no, '') != '', gross_amount, 0))/{gst} mto_billed,
+        COUNT(DISTINCT IF(Fullfillment='Rts' AND IFNULL(MTO_doc_no, '') != '', document_no, NULL)) mto_billed_docs
       FROM {SALES}
       WHERE Channel='Store' AND Fullfillment IN ('Rts','Billed Returns')
         AND Transaction_Date BETWEEN '{S}' AND '{T}'
@@ -202,11 +206,45 @@ def queries(S, T, H0, gst, evre):
       WHERE new_reviews IS NOT NULL AND report_date BETWEEN '{S}' AND '{T}'
       GROUP BY 1,2 HAVING store IS NOT NULL"""
     q["buyers_daily"] = f"""
-      SELECT {STORE_BY_CODE} store, CAST(Transaction_Date AS STRING) d,
-        COALESCE(NULLIF({PHONE.format(c='COALESCE(Cus_mobile, mobile1)')}, ''), CONCAT('P', CAST(party_id AS STRING))) ph
+      WITH b AS (
+        SELECT {STORE_BY_CODE} store, Transaction_Date d,
+          COALESCE(NULLIF({PHONE.format(c='COALESCE(Cus_mobile, mobile1)')}, ''), CONCAT('P', CAST(party_id AS STRING))) ph,
+          gross_amount/{gst} net
+        FROM {SALES} WHERE Channel='Store' AND Fullfillment='Rts'),
+      f AS (SELECT ph, MIN(d) first FROM b GROUP BY ph)
+      SELECT b.store, CAST(b.d AS STRING) d, b.ph, SUM(b.net) net, CAST(ANY_VALUE(f.first) AS STRING) first
+      FROM b JOIN f USING (ph)
+      WHERE b.d BETWEEN '{S}' AND '{T}' AND b.store IS NOT NULL GROUP BY 1,2,3"""
+    # More KPIs (feedback 2026-11-27): category sales / pieces / diamond carats, scheme value, last-year sales, stock ageing
+    q["sales_cat"] = f"""
+      SELECT {STORE_BY_CODE} store, CAST(Transaction_Date AS STRING) d, COALESCE(NULLIF(type_name, ''), 'Other') cat,
+             SUM(gross_amount)/{gst} net,
+             SUM(IF(Fullfillment='Rts', IFNULL(pieces, 0), 0)) pcs_rts,
+             SUM(IF(Fullfillment='Rts', IFNULL(diamond_weight, 0), -IFNULL(diamond_weight, 0))) dia
       FROM {SALES}
-      WHERE Channel='Store' AND Fullfillment='Rts' AND Transaction_Date BETWEEN '{S}' AND '{T}'
+      WHERE Channel='Store' AND Fullfillment IN ('Rts','Billed Returns') AND Transaction_Date BETWEEN '{S}' AND '{T}'
       GROUP BY 1,2,3 HAVING store IS NOT NULL"""
+    q["scheme_val"] = f"""
+      SELECT {STORE_BY_CID} store, CAST(DATE(creation_date,'Asia/Kolkata') AS STRING) d,
+             COUNT(DISTINCT scheme_enrollment_id) n, SUM(total_amount) amt
+      FROM `{PROJECT}.Pos.scheme_enrollment`
+      WHERE scheme_status=1 AND IFNULL(is_cancelled, FALSE)=FALSE AND DATE(creation_date,'Asia/Kolkata') BETWEEN '{S}' AND '{T}'
+      GROUP BY 1,2 HAVING store IS NOT NULL"""
+    q["ly_daily"] = f"""
+      SELECT {STORE_BY_CODE} store, CAST(DATE_ADD(Transaction_Date, INTERVAL 1 YEAR) AS STRING) d, SUM(gross_amount)/{gst} net
+      FROM {SALES}
+      WHERE Channel='Store' AND Fullfillment IN ('Rts','Billed Returns')
+        AND Transaction_Date BETWEEN DATE_SUB(DATE '{S}', INTERVAL 1 YEAR) AND DATE_SUB(DATE '{T}', INTERVAL 1 YEAR)
+      GROUP BY 1,2 HAVING store IS NOT NULL"""
+    _locs = ", ".join(repr(x) for x in sorted(NON_SELLABLE_LOCATIONS))
+    q["ageing"] = f"""
+      SELECT company_code,
+             CASE WHEN a <= 90 THEN 'b1' WHEN a <= 180 THEN 'b2' WHEN a <= 365 THEN 'b3' ELSE 'b4' END b,
+             SUM(IFNULL(pieces, 0)) pcs, SUM(IFNULL(item_cost, 0)) cost
+      FROM (SELECT company_code, pieces, item_cost, DATE_DIFF(CURRENT_DATE('Asia/Kolkata'), document_date, DAY) a
+            FROM `{PROJECT}.ds_imputed_reporting.Live_inventory`
+            WHERE IFNULL(location_name, '') NOT IN ({_locs}) AND IFNULL(is_allocated, 0) != 1 AND document_date IS NOT NULL)
+      GROUP BY 1,2"""
     q["freshness"] = f"""
       SELECT 'pos_sales' src, CAST(MAX(Transaction_Date) AS STRING) latest FROM {SALES} WHERE Channel='Store'
       UNION ALL SELECT 'walkin_log', CAST(MAX(DATE(date)) AS STRING) FROM `{PROJECT}.Lucira_Prod.customer_walkin` WHERE source IN ('Store Walkin','Manual','Enquiry')
@@ -496,6 +534,119 @@ def load_revenue_daily(month, up_targets):
     return out
 
 
+TARGET_SHEET_ID = os.environ.get("TARGET_SHEET_ID", "1mlmusiV5W-yRfIia3hN27LJWeb3oFNkSnIDRI0HY3TQ")
+SHEET_NAMES = dict(REV_NAMES, kondapur="KON", somajigura="FHY", somajiguda="FHY", hsr="HSR", hsrlayout="HSR")
+SHEET_KEYS = {"rev": "revenue", "aov": "atv", "bills": "orders", "foot": "footfall"}
+_sheet_cache = {"t": 0, "rows": None, "err": None}
+
+
+def _sheet_rows():
+    """Read the owner's 'Store target' Google Sheet (Store, Date, Day, Revenue, AOV, Bills, Footfall). 10-min cache."""
+    if _sheet_cache["rows"] is not None and time.time() - _sheet_cache["t"] < 600:
+        return _sheet_cache["rows"]
+    import io, requests
+    try:   # sheet is shared "anyone with the link": plain CSV export, no auth
+        r = requests.get(f"https://docs.google.com/spreadsheets/d/{TARGET_SHEET_ID}/export?format=csv&gid=0", timeout=30)
+        r.raise_for_status()
+        if "text/csv" not in r.headers.get("content-type", ""):
+            raise RuntimeError("sheet is not public (got %s)" % r.headers.get("content-type"))
+        rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
+    except Exception:
+        import google.auth, google.auth.transport.requests as gtr
+        creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/spreadsheets.readonly"])
+        r = gtr.AuthorizedSession(creds).get(f"https://sheets.googleapis.com/v4/spreadsheets/{TARGET_SHEET_ID}/values/A1:G2000",
+                                             params={"valueRenderOption": "UNFORMATTED_VALUE", "dateTimeRenderOption": "FORMATTED_STRING"}, timeout=30)
+        r.raise_for_status()
+        rows = r.json().get("values", [])
+    _sheet_cache.update(t=time.time(), rows=rows, err=None)
+    return rows
+
+
+JC_SHEET_GID = os.environ.get("JC_TARGET_GID", "2075365421")
+_jc_cache = {"t": 0, "rows": None}
+
+
+def load_jc_targets(month):
+    """JC-wise day targets from the 'JC wise target' tab (Date, Day, Store, SM, JC, Target, Bills, Footfall)
+    -> {store_id: {jc_name: {"sm": name, "d": {date: [revenue, bills, footfall]}}}}."""
+    import io, requests
+    try:
+        if _jc_cache["rows"] is not None and time.time() - _jc_cache["t"] < 600:
+            rows = _jc_cache["rows"]
+        else:
+            try:
+                r = requests.get(f"https://docs.google.com/spreadsheets/d/{TARGET_SHEET_ID}/export?format=csv&gid={JC_SHEET_GID}", timeout=30)
+                r.raise_for_status()
+                if "text/csv" not in r.headers.get("content-type", ""):
+                    raise RuntimeError("sheet is not public")
+                rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
+            except Exception:
+                import google.auth, google.auth.transport.requests as gtr
+                creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/spreadsheets.readonly"])
+                r = gtr.AuthorizedSession(creds).get(f"https://sheets.googleapis.com/v4/spreadsheets/{TARGET_SHEET_ID}/values/'JC wise target'!A1:H3000",
+                                                     params={"valueRenderOption": "UNFORMATTED_VALUE", "dateTimeRenderOption": "FORMATTED_STRING"}, timeout=30)
+                r.raise_for_status()
+                rows = r.json().get("values", [])
+            _jc_cache.update(t=time.time(), rows=rows)
+    except Exception as e:
+        print("  jc target sheet: FAILED -", str(e)[:200])
+        return {}
+
+    def n(v):
+        try:
+            return float(str(v).replace(",", "").replace("₹", "").strip())
+        except ValueError:
+            return 0.0
+    out = {}
+    for r in rows[1:]:
+        r = list(r) + [""] * 8
+        sid = SHEET_NAMES.get(re.sub(r"[^a-z0-9]", "", str(r[2]).lower()))
+        d = _rev_iso(r[0])
+        jc = str(r[4]).strip()
+        if not sid or not d or not d.startswith(month) or not jc:
+            continue
+        e = out.setdefault(sid, {}).setdefault(jc, {"sm": re.sub(r"\s*\(.*?\)", "", str(r[3])).strip(), "d": {}})
+        e["d"][d] = [round(n(r[5])), round(n(r[6]), 2), round(n(r[7]), 2)]
+    return out
+
+
+def load_sheet_targets(month):
+    """Day-wise targets per store from the Google Sheet -> {metric: {store: {date: value}}}; AOV kept per day too.
+    Returns (plans, error_text)."""
+    plans = {k: {} for k in SHEET_KEYS}
+    try:
+        rows = _sheet_rows()
+    except Exception as e:
+        _sheet_cache["err"] = str(e)[:200]
+        print("  target sheet: FAILED -", str(e)[:200])
+        return plans, str(e)[:200]
+
+    def n(v):
+        try:
+            return float(str(v).replace(",", "").replace("₹", "").strip())
+        except ValueError:
+            return None
+    aov_n = {}
+    for r in rows[1:]:
+        r = list(r) + [""] * 7
+        sid = SHEET_NAMES.get(re.sub(r"[^a-z0-9]", "", str(r[0]).lower()))
+        d = _rev_iso(r[1])
+        if not sid or not d or not d.startswith(month):
+            continue
+        for key, col in (("rev", 3), ("bills", 5), ("foot", 6)):
+            v = n(r[col])
+            if v is not None:
+                m = plans[key].setdefault(sid, {})
+                m[d] = m.get(d, 0) + v
+        v = n(r[4])
+        if v is not None:   # AOV is a rate: average it when two stores share a group
+            m = plans["aov"].setdefault(sid, {})
+            c = aov_n.setdefault((sid, d), 0)
+            m[d] = (m.get(d, 0) * c + v) / (c + 1)
+            aov_n[(sid, d)] = c + 1
+    return plans, None
+
+
 def load_targets(month):
     rows = []
     with open(os.path.join(HERE, "targets.csv"), encoding="utf8") as f:
@@ -516,8 +667,24 @@ def load_targets(month):
     return rows, [r for r in best.values() if r["month"] == month]
 
 
-def build_payload(month=None, client=None, quiet=False):
-    """Query BigQuery and return the month payload (what the dashboard loads)."""
+def load_inventory(client):
+    """Live stock (the same for every month): PP inventory with the live cost laid over it. Returns (inventory, meta)."""
+    inv, inv_meta = load_pp_inventory(client)
+    inv = overlay_live_cost(client, inv)
+    inv_meta["source"] = "Cost: ds_imputed_reporting.Live_inventory (item_cost). Selling: " + str(inv_meta.get("source"))
+    return inv, inv_meta
+
+
+def buyer_id(phone):
+    """Stable anonymous buyer id: the same customer gets the same id in every month, so a multi-month range counts
+    unique buyers correctly. Keyed hash cut to 48 bits, so no phone number leaves the server."""
+    key = (os.environ.get("OWNER_SECRET") or "store360").encode()
+    return int(hmac.new(key, str(phone or "").encode(), hashlib.sha256).hexdigest()[:12], 16)
+
+
+def build_payload(month=None, client=None, quiet=False, inventory=None):
+    """Query BigQuery and return the month payload (what the dashboard loads).
+    inventory: optional (inventory, meta) from load_inventory(), so several months can share one stock load."""
     now = dt.datetime.now(IST)
     month = month or now.strftime("%Y-%m")
     y, m = map(int, month.split("-"))
@@ -535,13 +702,22 @@ def build_payload(month=None, client=None, quiet=False):
 
     client = client or bigquery.Client(project=PROJECT)
     up_targets, up_manual = load_uploaded(client, month)
-    tmap = {(t["store_id"], t["metric"]): t for t in targets if t["metric"] != "revenue"}   # revenue target = the day-wise plan below
-    rev_daily = load_revenue_daily(month, up_targets)
-    for sid, days in rev_daily.items():
-        tmap[(sid, "revenue")] = {"store_id": sid, "month": month, "metric": "revenue", "target_value": float(sum(days.values())), "unit": "INR",
-                                  "version": 1, "status": "approved", "note": "Sum of the day-wise revenue target (%d days)" % len(days)}
+    # Revenue, AOV, bills (orders) and footfall targets come ONLY from the day-wise Google Sheet (owner 2026-12-04);
+    # the old targets.csv / revenue_daily.csv / Excel-upload values for these four are ignored.
+    SHEET_ONLY = {"revenue", "atv", "orders", "footfall"}
+    tmap = {(t["store_id"], t["metric"]): t for t in targets if t["metric"] not in SHEET_ONLY}
+    plans, sheet_err = load_sheet_targets(month)
+    rev_daily = plans["rev"]
+    sheet_note = "Google Sheet 'Store target' day-wise"
+    for key, metric in (("rev", "revenue"), ("bills", "orders"), ("foot", "footfall")):
+        for sid, days in plans[key].items():
+            tmap[(sid, metric)] = {"store_id": sid, "month": month, "metric": metric, "target_value": float(sum(days.values())),
+                                   "unit": "", "version": 1, "status": "approved", "note": "%s (sum of %d days)" % (sheet_note, len(days))}
+    for sid, days in plans["aov"].items():
+        tmap[(sid, "atv")] = {"store_id": sid, "month": month, "metric": "atv", "target_value": float(sum(days.values()) / len(days)),
+                              "unit": "INR", "version": 1, "status": "approved", "note": sheet_note + " (average of days)"}
     for u in up_targets:
-        if str(u["field"]).startswith("revenue_day:") or u["field"] == "revenue":
+        if str(u["field"]).startswith("revenue_day:") or u["field"] in SHEET_ONLY:
             continue
         try:
             val = float(u["value"])
@@ -562,9 +738,8 @@ def build_payload(month=None, client=None, quiet=False):
             res[name] = None
             print(f"  {name}: FAILED - {str(e)[:160]}")
     try:
-        res["inventory"], inv_meta = load_pp_inventory(client)
-        res["inventory"] = overlay_live_cost(client, res["inventory"])
-        inv_meta["source"] = "Cost: ds_imputed_reporting.Live_inventory (item_cost). Selling: " + str(inv_meta.get("source"))
+        res["inventory"], inv_meta = inventory if inventory else load_inventory(client)
+        inv_meta = dict(inv_meta)
     except Exception as e:
         raise RuntimeError("Inventory load failed: " + str(e)[:150])
     for required in ("sales_daily", "footfall_daily", "history"):
@@ -579,7 +754,7 @@ def build_payload(month=None, client=None, quiet=False):
             for src, dst in fields.items():
                 cell[dst] = r[src]
 
-    put(res["sales_daily"], {"net": "rev", "rts_net": "rts", "ret_net": "ret", "invoices": "inv", "return_docs": "retdocs"})
+    put(res["sales_daily"], {"net": "rev", "rts_net": "rts", "ret_net": "ret", "invoices": "inv", "return_docs": "retdocs", "mto_billed": "mtob", "mto_billed_docs": "mtobdocs"})
     put(res["mto_daily"], {"mto_net": "mto", "mto_open_net": "mtoopen", "mto_docs": "mtodocs", "mto_open_docs": "mtoopendocs"})
     put(res["events_daily"], {"events_removed": "evt"})
     put(res["footfall_daily"], {"visits": "visits", "checkins": "checkins", "buying_visits": "buyvis", "buyers_no_checkin": "nochk"})
@@ -625,10 +800,25 @@ def build_payload(month=None, client=None, quiet=False):
     gbp_reviews = {}
     for r_ in res.get("gbp_reviews") or []:
         gbp_reviews.setdefault(r_["store"], {})[r_["d"]] = r_["n"]
-    buyer_ids, buyers = {}, {}          # anonymous ids (no phone numbers leave the server)
+    buyers, buyer_sales, buyer_first = {}, {}, {}          # anonymous ids (no phone numbers leave the server), stable across months
     for r_ in res.get("buyers_daily") or []:
-        i_ = buyer_ids.setdefault(r_["ph"], len(buyer_ids))
+        i_ = buyer_id(r_["ph"])
         buyers.setdefault(r_["store"], {}).setdefault(r_["d"], []).append(i_)
+        buyer_sales.setdefault(r_["store"], {}).setdefault(r_["d"], []).append([i_, round(r_["net"] or 0)])
+        buyer_first[i_] = r_["first"]
+    sales_cat, scheme_val, ly, ageing = {}, {}, {}, {}
+    for r_ in res.get("sales_cat") or []:
+        sales_cat.setdefault(r_["store"], {}).setdefault(r_["d"], {})[r_["cat"]] = [round(r_["net"] or 0), int(r_["pcs_rts"] or 0), round(r_["dia"] or 0, 2)]
+    for r_ in res.get("scheme_val") or []:
+        scheme_val.setdefault(r_["store"], {})[r_["d"]] = [int(r_["n"] or 0), round(r_["amt"] or 0)]
+    for r_ in res.get("ly_daily") or []:
+        ly.setdefault(r_["store"], {})[r_["d"]] = round(r_["net"] or 0)
+    for r_ in res.get("ageing") or []:
+        sid_ = CODE2STORE.get(r_["company_code"])
+        if sid_:
+            a_ = ageing.setdefault(sid_, {})
+            c_ = a_.setdefault(r_["b"], [0, 0.0])
+            c_[0] += int(r_["pcs"] or 0); c_[1] = round(c_[1] + (r_["cost"] or 0))
     agent_calls = {}      # store -> person ("" = store login, no person tag) -> day -> [calls, answered, connected, talk_sec, incoming, incoming_missed]
     for r_ in res.get("calls_person") or []:
         sname = re.sub(r"[^a-z]", "", next(x["name"] for x in STORES if x["id"] == r_["store"]).lower())
@@ -647,9 +837,20 @@ def build_payload(month=None, client=None, quiet=False):
         "stores": [{k: s[k] for k in ("id", "name", "codes") if k in s} | {"group": bool(s.get("group")), "has_call_login": bool(s["frejun"])} for s in STORES],
         "targets": targets,
         "revenue_daily": rev_daily,
+        "orders_daily": plans["bills"],
+        "footfall_daily": plans["foot"],
+        "atv_daily": plans["aov"],
+        "target_sheet": {"id": TARGET_SHEET_ID, "error": sheet_err},
         "gbp_reviews": gbp_reviews,
         "agent_calls": agent_calls,
         "buyers": buyers,
+        "buyer_sales": buyer_sales,
+        "buyer_first": buyer_first,
+        "sales_cat": sales_cat,
+        "scheme_val": scheme_val,
+        "ly_daily": ly,
+        "ageing": ageing,
+        "ageing_asof": dt.datetime.now(IST).strftime("%Y-%m-%d"),
         "config": cfg,
         "owners": inputs.get("owners", {}),
         "trading_calendar": inputs.get("trading_calendar", {}),
@@ -666,6 +867,7 @@ def build_payload(month=None, client=None, quiet=False):
         "inventory_meta": inv_meta,
         "jc": res["jc"] or [],
         "jc_schemes": res["jc_schemes"] or [],
+        "jc_targets": load_jc_targets(month),
         "gbp": res["gbp"] or [],
         "freshness": {r["src"]: r["latest"] for r in res["freshness"] or []},
     }

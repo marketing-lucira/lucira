@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Store Weekly Scorecard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--brand:#A05A64;--taupe:#A68380;--deep:#7A5754;--cream:#F8F1EA;--ink:#2b2023;--mute:#7d6b6f;--card:#fff;--line:#eadfd6;--good:#2e7d4f;--warn:#c58a1b;--bad:#b3402f}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:var(--cream);color:var(--ink)}
+header{background:var(--taupe);color:#FFF8F0;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header h1{margin:0;font-size:20px;flex:1}header a{color:#FFF8F0;font-size:13px}
+.bar0{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid var(--line)}
+.pill{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 13px;cursor:pointer;font-size:13px}
+.pill.on{background:var(--deep);color:#fff;border-color:var(--deep);font-weight:600}
+select{padding:6px 10px;border-radius:8px;border:1px solid var(--line)}
+main{max-width:1320px;margin:auto;padding:16px}
+h2{font-size:16px;color:var(--deep);margin:24px 0 10px;border-left:4px solid var(--brand);padding-left:8px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(205px,1fr))}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px}
+.kpi .l{font-size:11.5px;color:var(--mute);text-transform:uppercase;letter-spacing:.4px}
+.kpi .v{font-size:23px;font-weight:700;margin:5px 0}.kpi .s{font-size:12px;color:var(--mute)}
+.pb{height:7px;background:#f0e6e0;border-radius:4px;overflow:hidden;margin-top:8px}.pb i{display:block;height:100%}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;color:#fff}
+.charts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.box h3{margin:0 0 8px;font-size:14px}
+.ins{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 18px}.ins li{margin:8px 0;font-size:14px}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:920px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{background:var(--brand);color:#fff;position:sticky;top:0}td:first-child,th:first-child{text-align:left}
+tr.sec td{background:#f3e7e2;font-weight:700;color:var(--deep);text-align:left}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+#load{padding:60px;text-align:center;color:var(--mute)}
+@media(max-width:500px){.charts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Store Weekly Scorecard <span style="font-weight:400;font-size:13px">· live from BigQuery</span></h1><span id="gen" style="font-size:12px"></span><a href="./">Store360 →</a></header>
+<div class="bar0"><span id="stores"></span><label style="margin-left:auto;font-size:13px">Week ending&nbsp;<select id="wk"></select></label></div>
+<main><div id="load">Loading live data… (first load can take ~30 s)</div><div id="app" hidden>
+<h2 id="lwh">Last Week vs Target</h2><div class="grid" id="kpis"></div>
+<h2>Key Insights</h2><ul class="ins" id="ins"></ul>
+<h2>Weekly Trends</h2>
+<div class="charts">
+ <div class="box"><h3>Revenue (RTS ready-stock vs MTO billed)</h3><canvas id="c1"></canvas></div>
+ <div class="box"><h3>Footfalls, Orders & Conversion %</h3><canvas id="c2"></canvas></div>
+ <div class="box"><h3>Calls & Store Visits Raised</h3><canvas id="c3"></canvas></div>
+ <div class="box"><h3>Repeat Customers & Repeat Sales %</h3><canvas id="c4"></canvas></div>
+</div>
+<h2>Full Scorecard</h2>
+<div class="tw"><table id="t"></table></div>
+<p class="note" id="foot"></p>
+</div></main>
+<script>
+const $=id=>document.getElementById(id);
+const inr=v=>v==null?"–":"₹"+(Math.abs(v)>=1e7?(v/1e7).toFixed(2)+" Cr":Math.abs(v)>=1e5?(v/1e5).toFixed(2)+" L":Math.round(v).toLocaleString("en-IN"));
+const nf=v=>v==null||isNaN(v)?"–":(+v).toLocaleString("en-IN",{maximumFractionDigits:1});
+const pf=v=>v==null||isNaN(v)||!isFinite(v)?"–":v.toFixed(1)+"%";
+const fmt=(v,t)=>t=="r"?inr(v):t=="p"?pf(v):t=="t"?(v??"–"):nf(v);
+const col=p=>p>=90?"var(--good)":p>=60?"var(--warn)":"var(--bad)";
+const iso=d=>d.toISOString().slice(0,10), addD=(s,n)=>{const d=new Date(s+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+const dim=s=>new Date(Date.UTC(+s.slice(0,4),+s.slice(5,7),0)).getUTCDate();
+const lbl=(a,b)=>{const o={day:"numeric",month:"short",timeZone:"UTC"};return new Date(a+"T00:00:00Z").toLocaleDateString("en-IN",o)+" – "+new Date(b+"T00:00:00Z").toLocaleDateString("en-IN",o)};
+let P,M,LATEST,STORES,sel="ALL",charts=[];
+
+function boot(){
+ P=window.STORE360_DATA;M=P.months;LATEST=M[P.latest];STORES=LATEST.stores;
+ $("gen").textContent="Data through "+LATEST.meta.data_through+" · built "+LATEST.meta.generated_at;
+ $("stores").innerHTML=[{id:"ALL",name:"All stores"},...STORES].map(s=>`<span class="pill" data-s="${s.id}">${s.name}</span>`).join(" ");
+ $("stores").onclick=e=>{if(e.target.dataset.s){sel=e.target.dataset.s;render()}};
+ // Thu–Wed weeks; list every complete week we hold data for
+ const first=Object.values(M).map(m=>m.prev?m.prev.month_start:m.meta.month_start).sort()[0];
+ let end=LATEST.meta.data_through;while(new Date(end+"T00:00:00Z").getUTCDay()!=3)end=addD(end,-1);
+ const opts=[];for(let e=end;addD(e,-6)>=first;e=addD(e,-7))opts.push(e);
+ $("wk").innerHTML=opts.map(e=>`<option value="${e}">${lbl(addD(e,-6),e)}</option>`).join("");
+ $("wk").value=opts[0];$("wk").onchange=render;
+ $("load").hidden=true;$("app").hidden=false;render();
+}
+
+// ---- data access -------------------------------------------------------
+const monthOf=d=>M[d.slice(0,7)];
+function day(sid,d){const m=monthOf(d);if(m&&m.daily[sid]&&m.daily[sid][d])return m.daily[sid][d];
+ const n=M[addD(d.slice(0,7)+"-01",32).slice(0,7)];return n&&n.prev&&n.prev.daily[sid]&&n.prev.daily[sid][d]||null}
+const ids=()=>sel=="ALL"?STORES.map(s=>s.id):[sel];
+function range(a,b){const out=[];for(let d=a;d<=b;d=addD(d,1))out.push(d);return out}
+function tgt(month,metric){const m=M[month];if(!m)return null;let s=0,any=false;
+ ids().forEach(id=>{const t=m.targets.find(x=>x.store_id==id&&x.metric==metric);if(t&&t.target_value!=null&&!isNaN(+t.target_value)){s+=+t.target_value;any=true}});return any?s:null}
+function planT(days,key){let s=0,any=false;days.forEach(d=>{const m=monthOf(d);if(!m)return;ids().forEach(id=>{const v=m[key]&&m[key][id]&&m[key][id][d];if(v!=null){s+=v;any=true}})});return any?s:null}
+const revT=days=>planT(days,"revenue_daily");
+
+function calc(a,b){
+ const days=range(a,b),I=ids(),o={a,b,have:0};
+ const add=(k,v)=>o[k]=(o[k]||0)+(v||0);
+ days.forEach(d=>I.forEach(id=>{const c=day(id,d);if(!c)return;o.have=1;
+  add("rev",c.rev);add("rts",c.rts);add("ret",c.ret);add("inv",c.inv);add("visits",c.visits);add("buyvis",c.buyvis);
+  add("calls",c.calls);add("conn",c.conn);add("appts",c.appts);add("mtobook",c.mto);add("mtobookdocs",c.mtodocs);
+  add("mtoopen",c.mtoopen);add("mtob",c.mtob);add("mtobdocs",c.mtobdocs)}));
+ o.rtsReady=(o.rts||0)-(o.mtob||0);o.rtsReadyDocs=(o.inv||0)-(o.mtobdocs||0);
+ o.conv=o.visits?o.buyvis/o.visits*100:null;o.atv=o.inv?o.rev/o.inv:null;
+ // per-month extras
+ let sch=0,schAmt=0,rev=0,act=0,actFf=0,rep=0,buy=0,repSale=0,sale=0,schHave=0,revHave=0,repHave=0;
+ days.forEach(d=>{const m=monthOf(d);if(!m)return;I.forEach(id=>{
+  const sv=m.scheme_val&&m.scheme_val[id]&&m.scheme_val[id][d];if(m.scheme_val){schHave=1;if(sv){sch+=sv[0];schAmt+=sv[1]}}
+  const r=m.gbp_reviews&&m.gbp_reviews[id]&&m.gbp_reviews[id][d];if(m.gbp_reviews){revHave=1;rev+=r||0}})});
+ const seen=new Set();
+ days.forEach(d=>{const m=monthOf(d);if(!m||!m.buyer_sales)return;repHave=1;I.forEach(id=>{(m.buyer_sales[id]&&m.buyer_sales[id][d]||[]).forEach(([bid,net])=>{
+  const k=m.meta.month+":"+bid,isRep=(m.buyer_first[bid]||"9")<a;sale+=net;if(isRep)repSale+=net;if(!seen.has(k)){seen.add(k);buy++;if(isRep)rep++}})})});
+ const mos=[...new Set(days.map(d=>d.slice(0,7)))];
+ mos.forEach(mm=>(M[mm]&&M[mm].activity_log||[]).forEach(x=>{if(x.d>=a&&x.d<=b&&I.includes(x.store_id)&&x.is_completed){act++;actFf+=x.footfall||0}}));
+ Object.assign(o,{sch:schHave?sch:null,schAmt:schHave?schAmt:null,reviews:revHave?rev:null,act,actFf,
+  buyers:repHave?buy:null,rep:repHave?rep:null,repPct:repHave&&buy?rep/buy*100:null,repSale:repHave?repSale:null,repSalePct:repHave&&sale?repSale/sale*100:null});
+ // targets: revenue = day-wise plan; the rest = monthly target pro-rated by days
+ const share=mm=>days.filter(d=>d.startsWith(mm)).length/dim(mm+"-01");
+ const T=k=>{let s=0,any=false;mos.forEach(mm=>{const v=tgt(mm,k);if(v!=null){s+=v*share(mm);any=true}});return any?s:null};
+ o.t={rev:revT(days),inv:planT(days,"orders_daily")??T("orders"),visits:planT(days,"footfall_daily")??T("footfall"),sch:T("schemes"),act:T("activities")};
+ let cpd=0,cAny=false;mos.forEach(mm=>{const v=tgt(mm,"calls_per_day");if(v!=null){cpd+=v*days.filter(d=>d.startsWith(mm)).length;cAny=true}});o.t.calls=cAny?cpd:null;
+ o.t.atv=o.t.rev&&o.t.inv?o.t.rev/o.t.inv:null;
+ return o;
+}
+
+// ---- rows of the scorecard: [label, key, fmt, targetKey] ----
+const ROWS=[["Sales & Footfall"],
+ ["Store Organic Footfalls","visits","n","visits"],["Store Activities (completed)","act","n","act"],["Activity Footfalls","actFf","n"],
+ ["Orders (RTS invoices)","inv","n","inv"],["Revenue (billed, incl. GST)","rev","r","rev"],["Footfall to Conv %","conv","p"],["ATV","atv","r","atv"],
+ ["RTS Revenue (ready stock)","rtsReady","r"],["RTS Orders","rtsReadyDocs","n"],["MTO Revenue (billed)","mtob","r"],["MTO Orders (billed)","mtobdocs","n"],
+ ["MTO Revenue Booked","mtobook","r"],["MTO Booked","mtobookdocs","n"],["MTO Open (not yet billed)","mtoopen","r"],["Billed Returns","ret","r"],
+ ["Calling & Visits"],["Calls Made","calls","n","calls"],["Calls Connected (>30 s)","conn","n"],["Connectivity %","connPct","p"],["Store Visits Raised (Zoho)","appts","n"],
+ ["Customer & Loyalty"],["Google Reviews (new)","reviews","n"],["Buyers","buyers","n"],["Repeat Customers","rep","n"],["Repeat Customer %","repPct","p"],
+ ["Repeat Buyer Sales","repSale","r"],["Repeat Sales %","repSalePct","p"],["Scheme Enrolments","sch","n","sch"],["Scheme Enrolment Value","schAmt","r"]];
+
+function render(){
+ document.querySelectorAll(".pill").forEach(p=>p.classList.toggle("on",p.dataset.s==sel));
+ const e=$("wk").value,W=[0,1,2,3].map(i=>calc(addD(e,-6-7*i),addD(e,-7*i)));
+ W.forEach(w=>w.connPct=w.calls?w.conn/w.calls*100:null);
+ const mS=e.slice(0,7)+"-01",mtd=calc(mS,e);mtd.connPct=mtd.calls?mtd.conn/mtd.calls*100:null;
+ const L=W[0];$("lwh").textContent="Last Week vs Target · "+lbl(L.a,L.b);
+ // KPI cards
+ const K=[["Revenue","rev","r","rev"],["Orders","inv","n","inv"],["Organic Footfalls","visits","n","visits"],["Footfall to Conv %","conv","p"],["ATV","atv","r","atv"],
+  ["Calls Made","calls","n","calls"],["Store Visits Raised","appts","n"],["MTO Revenue Booked","mtobook","r"],["Repeat Sales %","repSalePct","p"],["Google Reviews","reviews","n"],["Scheme Enrolments","sch","n","sch"],["Activities","act","n","act"]];
+ $("kpis").innerHTML=K.map(([n,k,f,tk])=>{const t=tk?L.t[tk]:null,p=t?L[k]/t*100:null,prev=W[1][k];
+  const wow=prev?((L[k]-prev)/prev*100):null;
+  return `<div class="kpi"><div class="l">${n}</div><div class="v">${fmt(L[k],f)}</div><div class="s">${t!=null?`Target ${fmt(t,f)} · <span class="tag" style="background:${col(p)}">${pf(p)}</span>`:"No target set"}<br>WoW ${wow==null?"–":(wow>=0?"▲ ":"▼ ")+Math.abs(wow).toFixed(0)+"%"} · MTD ${fmt(mtd[k],f)}</div>
+  ${p!=null?`<div class="pb"><i style="width:${Math.min(p,100)}%;background:${col(p)}"></i></div>`:""}</div>`}).join("");
+ // insights
+ const I=[],P=W[1];
+ if(L.t.rev)I.push(`<b>Revenue at ${pf(L.rev/L.t.rev*100)} of target</b> — ${inr(L.rev)} vs ${inr(L.t.rev)} (MTD ${inr(mtd.rev)}${mtd.t.rev?`, ${pf(mtd.rev/mtd.t.rev*100)} of MTD plan`:""}).`);
+ if(L.atv&&P.atv)I.push(`<b>ATV ${L.atv>=P.atv?"up":"down"} to ${inr(L.atv)}</b> from ${inr(P.atv)} the week before (${L.inv} orders vs ${P.inv}).`);
+ if(L.conv!=null)I.push(`<b>Conversion ${pf(L.conv)}</b> on <b>${L.visits} organic footfalls</b>${L.t.visits?` (target ${Math.round(L.t.visits)})`:""} — ${L.t.visits&&L.visits<L.t.visits?"traffic is the bottleneck":"traffic on track"}.`);
+ if(L.repSalePct!=null)I.push(`<b>Repeat buyers drove ${pf(L.repSalePct)} of sales</b> (${inr(L.repSale)}, ${L.rep} of ${L.buyers} buyers).`);
+ I.push(`<b>MTO booked ${inr(L.mtobook)}</b> (${L.mtobookdocs||0} orders); MTO billed this week ${inr(L.mtob)}; open MTO ${inr(L.mtoopen)}.`);
+ if(L.calls)I.push(`<b>${nf(L.calls)} calls, ${pf(L.connPct)} connected</b>${L.t.calls?` (${pf(L.calls/L.t.calls*100)} of call target)`:""}; <b>${L.appts||0} store visits raised</b> in Zoho.`);
+ const zero=[["activities",L.act],["scheme enrolments",L.sch],["new Google reviews",L.reviews]].filter(x=>x[1]===0).map(x=>x[0]);
+ if(zero.length)I.push(`<b>Zero ${zero.join(", ")}</b> last week.`);
+ $("ins").innerHTML=I.map(x=>`<li>${x}</li>`).join("");
+ // charts (oldest → latest)
+ charts.forEach(c=>c.destroy());const R=[...W].reverse(),lb=R.map(w=>lbl(w.a,w.b)),g=k=>R.map(w=>w[k]??null);
+ const B="#A05A64",B2="#D9A7B4",G="#6b8f71",O="#c58a1b",y1={position:"right",grid:{display:false}};
+ charts=[
+  new Chart(c1,{type:"bar",data:{labels:lb,datasets:[{label:"RTS ready stock",data:g("rtsReady"),backgroundColor:B},{label:"MTO billed",data:g("mtob"),backgroundColor:B2},{type:"line",label:"Target",data:R.map(w=>w.t.rev),borderColor:O,borderDash:[5,4]}]},options:{scales:{x:{stacked:true},y:{stacked:true,ticks:{callback:inr}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+": "+inr(c.raw)}}}}}),
+  new Chart(c2,{data:{labels:lb,datasets:[{type:"bar",label:"Organic Footfalls",data:g("visits"),backgroundColor:B2},{type:"bar",label:"Orders",data:g("inv"),backgroundColor:B},{type:"line",label:"Conv %",data:g("conv"),borderColor:G,yAxisID:"y1",tension:.3}]},options:{scales:{y1:{...y1,ticks:{callback:v=>v+"%"}}}}}),
+  new Chart(c3,{data:{labels:lb,datasets:[{type:"bar",label:"Calls Made",data:g("calls"),backgroundColor:B2},{type:"bar",label:"Connected",data:g("conn"),backgroundColor:B},{type:"line",label:"Store Visits Raised",data:g("appts"),borderColor:O,yAxisID:"y1",tension:.3}]},options:{scales:{y1}}}),
+  new Chart(c4,{data:{labels:lb,datasets:[{type:"bar",label:"Repeat Customers",data:g("rep"),backgroundColor:B2},{type:"line",label:"Repeat Sales %",data:g("repSalePct"),borderColor:B,yAxisID:"y1",tension:.3}]},options:{scales:{y1:{...y1,ticks:{callback:v=>v+"%"}}}}})];
+ // table
+ const cols=[...W,mtd];
+ let h=`<tr><th>Metric</th><th>Week target</th><th>Achieved %</th>${W.map(w=>`<th>${lbl(w.a,w.b)}</th>`).join("")}<th>MTD ${new Date(mS+"T00:00:00Z").toLocaleDateString("en-IN",{month:"short",timeZone:"UTC"})}</th></tr>`;
+ ROWS.forEach(r=>{if(r.length==1){h+=`<tr class="sec"><td colspan="8">${r[0]}</td></tr>`;return}
+  const [n,k,f,tk]=r,t=tk?L.t[tk]:null,p=t?L[k]/t*100:null;
+  h+=`<tr><td>${n}</td><td>${t!=null?fmt(t,f):"–"}</td><td>${p!=null?`<span class="tag" style="background:${col(p)}">${pf(p)}</span>`:"–"}</td>${cols.map(w=>`<td>${w.have?fmt(w[k],f):"–"}</td>`).join("")}</tr>`});
+ // lifetime + inventory (latest)
+ const codes=ids().flatMap(id=>(STORES.find(s=>s.id==id)||{}).codes||[]),gb=(LATEST.gbp||[]).filter(x=>codes.includes(x.store_code));
+ const lr=gb.reduce((s,x)=>s+x.review_count,0),rt=lr?gb.reduce((s,x)=>s+x.review_count*x.average_rating,0)/lr:null;
+ const inv=ids().map(id=>LATEST.inventory&&LATEST.inventory[id]).filter(Boolean);
+ const sum=k=>inv.reduce((s,x)=>s+(x[k]||0),0);
+ h+=`<tr class="sec"><td colspan="8">Lifetime & Inventory (latest)</td></tr>
+  <tr><td>Lifetime Google Reviews / Rating</td><td colspan="7" style="text-align:left">${lr?nf(lr)+" / "+rt.toFixed(1):"–"}</td></tr>
+  <tr><td>Inventory Count (pieces / items)</td><td colspan="7" style="text-align:left">${inv.length?nf(sum("pieces"))+" / "+nf(sum("items")):"–"}</td></tr>
+  <tr><td>Inventory Value (cost / selling)</td><td colspan="7" style="text-align:left">${inv.length?inr(sum("stock_value"))+" / "+inr(sum("sell_value")):"–"}</td></tr>`;
+ $("t").innerHTML=h;
+ $("foot").innerHTML="Weeks run Thursday–Wednesday. Revenue = billed RTS + billed returns, GST included (Store360 rule). Week targets = day-wise revenue plan; other targets are the monthly Store360 target pro-rated by days. Footfall = verified walk-in log + buyers, events removed. Not in any data source yet: Try at Home, Video Call, Walk-ins from Raised, MTO Delayed, Repair Orders, Birthday invites, WhatsApp broadcasts, Store SOP, Leads Assigned/Connected.";
+}
+</script>
+<script src="store360_data.js" onload="boot()" onerror="document.getElementById('load').textContent='Could not load data — refresh the page.'"></script>
+</body>
+</html>

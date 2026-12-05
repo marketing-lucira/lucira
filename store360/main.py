@@ -94,15 +94,100 @@ def snapshots(exclude):
     return out
 
 
-def build_js():
-    month = dt.datetime.now(B.IST).strftime("%Y-%m")
-    months = snapshots(month)
-    try:
-        months[month] = B.build_payload(month, quiet=True)
-    except RuntimeError:                       # first day of a month: no complete day yet
-        month = max(months)
-    js = "window.STORE360_DATA = " + json.dumps({"latest": month, "months": months}, ensure_ascii=False, separators=(",", ":")) + ";\n"
+FIRST_MONTH = os.environ.get("FIRST_MONTH", "2025-10")    # earliest month offered in the Month list (first store sale: Oct 2025)
+_months = {}                                               # month -> {"p": payload, "at": built time}
+_mlocks, _mlocks_guard = {}, threading.Lock()
+_inv = {"v": None, "at": 0.0, "lock": threading.Lock()}
+
+
+def _shift(month, n):
+    y, m = divmod(int(month[:4]) * 12 + int(month[5:7]) - 1 + n, 12)
+    return "%04d-%02d" % (y, m + 1)
+
+
+def month_list():
+    """Every month from FIRST_MONTH to the current IST month, oldest first."""
+    cur, out, m = dt.datetime.now(B.IST).strftime("%Y-%m"), [], FIRST_MONTH
+    while m <= cur:
+        out.append(m)
+        m = _shift(m, 1)
+    return out
+
+
+def _month_ttl(month):
+    now = dt.datetime.now(B.IST)
+    cur = now.strftime("%Y-%m")
+    if month == cur or (month == _shift(cur, -1) and now.day <= 7):   # late returns / MTO still land in the first week
+        return TTL
+    return 6 * 3600                                                   # closed months: rebuilt a few times a day
+
+
+def _inventory():
+    with _inv["lock"]:
+        if _inv["v"] is None or time.time() - _inv["at"] > TTL:
+            _inv["v"], _inv["at"] = B.load_inventory(bigquery.Client(project=B.PROJECT)), time.time()
+        return _inv["v"]
+
+
+def get_month(month, force=False):
+    """Month payload built live from BigQuery and cached per month. Raises RuntimeError when the month has no complete day."""
+    c = _months.get(month)
+    if c and not force and time.time() - c["at"] < _month_ttl(month):
+        return c["p"]
+    with _mlocks_guard:
+        lock = _mlocks.setdefault(month, threading.Lock())
+    with lock:
+        c = _months.get(month)
+        if c and not force and time.time() - c["at"] < _month_ttl(month):
+            return c["p"]
+        try:
+            p = B.build_payload(month, quiet=True, inventory=_inventory())
+        except Exception as e:
+            if isinstance(e, RuntimeError) and "No complete day" in str(e):
+                raise
+            if c:                             # keep serving the last good copy
+                return c["p"]
+            snap = snapshots(None).get(month)
+            if snap:
+                return snap
+            raise
+        _months[month] = {"p": p, "at": time.time()}
+        return p
+
+
+def build_js(force=False):
+    """The page loads the current and the previous month; any other month is fetched from /api/month/<YYYY-MM> on demand."""
+    cur = dt.datetime.now(B.IST).strftime("%Y-%m")
+    want, months, errs = [cur, _shift(cur, -1)], {}, {}
+
+    def one(m):
+        try:
+            months[m] = get_month(m, force)
+        except Exception as e:
+            errs[m] = e
+    ts = [threading.Thread(target=one, args=(m,)) for m in want]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    if not months:
+        raise errs.get(_shift(cur, -1)) or errs.get(cur) or RuntimeError("no month could be built")
+    latest = max(months)                       # first day of a month: no complete day yet, so the previous month leads
+    available = [m for m in month_list() if m <= latest]
+    js = "window.STORE360_DATA = " + json.dumps({"latest": latest, "months": months, "available": available},
+                                                ensure_ascii=False, separators=(",", ":")) + ";\n"
     return js
+
+
+@app.route("/api/month/<month>")
+def api_month(month):
+    if not re.fullmatch(r"\d{4}-\d{2}", month) or month not in month_list():
+        return jsonify({"error": "unknown month"}), 404
+    try:
+        p = get_month(month, force=request.args.get("refresh") == "1")
+    except RuntimeError as e:
+        return jsonify({"error": str(e)[:200]}), 404
+    except Exception as e:
+        return jsonify({"error": "build failed: " + str(e)[:200]}), 500
+    return Response(json.dumps(p, ensure_ascii=False, separators=(",", ":")), mimetype="application/json", headers={"Cache-Control": "no-store"})
 
 
 def get_js(force=False):
@@ -113,7 +198,7 @@ def get_js(force=False):
         if _cache["js"] and time.time() - _cache["at"] < TTL and not force:
             return _cache["js"]
         try:
-            _cache["js"], _cache["at"], _cache["error"] = build_js(), time.time(), None
+            _cache["js"], _cache["at"], _cache["error"] = build_js(force), time.time(), None
         except Exception as e:                 # serve the last good copy rather than a blank page
             _cache["error"] = str(e)[:300]
             if not _cache["js"]:
@@ -124,6 +209,11 @@ def get_js(force=False):
 @app.route("/")
 def index():
     return send_from_directory(HERE, "index.html")
+
+
+@app.route("/weekly")
+def weekly():
+    return send_from_directory(HERE, "weekly.html")
 
 
 @app.route("/store360.js")
@@ -250,6 +340,95 @@ ACT_SCHEMA = [bigquery.SchemaField(n, t) for n, t in [
     ("data_collected", "STRING"), ("data_sent_to_ho", "STRING"), ("schemes", "FLOAT"), ("expected_sale", "FLOAT"), ("data_collected_2", "STRING"),
     ("document_link", "STRING"), ("is_completed", "BOOL"), ("date_note", "STRING"), ("source_row", "INTEGER"), ("loaded_at", "TIMESTAMP"), ("loaded_by", "STRING")]]
 ACT_COLS = [f.name for f in ACT_SCHEMA]
+
+
+# ---- Top 20 customers (owner only: names and mobiles) and Top 20 styles (any signed-in role) -------------------------
+_GST = float(json.load(open(os.path.join(HERE, "inputs.json"), encoding="utf8"))["config"]["gst_divisor"])
+_top_cache = {}
+
+
+def _top_args():
+    f, t, st = request.args.get("from", ""), request.args.get("to", ""), request.args.get("store", "ALL")
+    if not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", f) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", t)) or f > t:
+        return None
+    ids = [s["id"] for s in B.STORES]
+    sel = ids if st == "ALL" else [x for x in st.split(",") if x in ids]
+    return (f, t, sel) if sel else None
+
+
+def _top_run(key, sql, params):
+    hit = _top_cache.get(key)
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    client = bigquery.Client(project=B.PROJECT)
+    rows = [dict(r) for r in client.query(sql, job_config=bigquery.QueryJobConfig(query_parameters=params)).result()]
+    for r in rows:
+        for k, v in list(r.items()):
+            if hasattr(v, "isoformat"):
+                r[k] = v.isoformat()
+            elif v is not None and not isinstance(v, (int, float, str, bool)):
+                r[k] = float(v)
+    _top_cache[key] = (time.time(), rows)
+    return rows
+
+
+@app.route("/api/top-customers")
+def api_top_customers():
+    if g.role != "admin":
+        return jsonify({"error": "owner only"}), 403
+    a = _top_args()
+    if not a:
+        return jsonify({"error": "bad request"}), 400
+    f, t, sel = a
+    phone = B.PHONE.format(c="COALESCE(Cus_mobile, mobile1)")
+    sql = f"""
+      WITH s AS (
+        SELECT {B.STORE_BY_CODE} store, Fullfillment fl, document_no, Transaction_Date d, party_name,
+               COALESCE(NULLIF({phone}, ''), CONCAT('P', CAST(party_id AS STRING))) ph, NULLIF({phone}, '') mob, gross_amount/{_GST} net
+        FROM {B.SALES}
+        WHERE Channel='Store' AND Fullfillment IN ('Rts','Billed Returns') AND Transaction_Date BETWEEN @a AND @b)
+      SELECT ph, ANY_VALUE(party_name) name, ANY_VALUE(mob) mobile, STRING_AGG(DISTINCT store ORDER BY store) stores,
+             COUNT(DISTINCT IF(fl='Rts', document_no, NULL)) invoices, ROUND(SUM(net)) net, MAX(d) last_purchase
+      FROM s WHERE store IN UNNEST(@stores)
+      GROUP BY ph HAVING invoices > 0 ORDER BY net DESC LIMIT 20"""
+    params = [bigquery.ScalarQueryParameter("a", "DATE", f), bigquery.ScalarQueryParameter("b", "DATE", t), bigquery.ArrayQueryParameter("stores", "STRING", sel)]
+    try:
+        rows = _top_run(("c", f, t, tuple(sel)), sql, params)
+    except Exception as e:
+        return jsonify({"error": str(e)[:200]}), 500
+    return jsonify({"rows": rows, "from": f, "to": t, "stores": sel})
+
+
+@app.route("/api/top-styles")
+def api_top_styles():
+    a = _top_args()
+    if not a:
+        return jsonify({"error": "bad request"}), 400
+    f, t, sel = a
+    codes = sorted({c for s in B.STORES if s["id"] in sel for c in s["codes"]})
+    locs = ", ".join(repr(x) for x in sorted(B.NON_SELLABLE_LOCATIONS))
+    sql = f"""
+      WITH s AS (
+        SELECT style_code, ANY_VALUE(COALESCE(NULLIF(style_name, ''), NULLIF(Product_Title, ''), NULLIF(Item_name, ''))) name,
+               ANY_VALUE(NULLIF(type_name, '')) cat, SUM(IFNULL(pieces, 0)) qty, ROUND(SUM(gross_amount)/{_GST}) net
+        FROM {B.SALES}
+        WHERE Channel='Store' AND Fullfillment IN ('Rts','Billed Returns') AND Transaction_Date BETWEEN @a AND @b
+          AND style_code IS NOT NULL AND {B.STORE_BY_CODE} IN UNNEST(@stores)
+        GROUP BY style_code),
+      k AS (
+        SELECT style_code, SUM(IFNULL(pieces, 0)) stock
+        FROM `{B.PROJECT}.ds_imputed_reporting.Live_inventory`
+        WHERE IFNULL(location_name, '') NOT IN ({locs}) AND IFNULL(is_allocated, 0) != 1 AND company_code IN UNNEST(@codes)
+        GROUP BY 1)
+      SELECT s.style_code, s.name, s.cat, s.qty, s.net, IFNULL(k.stock, 0) stock
+      FROM s LEFT JOIN k USING (style_code) ORDER BY s.net DESC LIMIT 20"""
+    params = [bigquery.ScalarQueryParameter("a", "DATE", f), bigquery.ScalarQueryParameter("b", "DATE", t),
+              bigquery.ArrayQueryParameter("stores", "STRING", sel), bigquery.ArrayQueryParameter("codes", "STRING", codes)]
+    try:
+        rows = _top_run(("s", f, t, tuple(sel)), sql, params)
+    except Exception as e:
+        return jsonify({"error": str(e)[:200]}), 500
+    return jsonify({"rows": rows, "from": f, "to": t, "stores": sel})
 
 
 @app.route("/api/activity/export")
