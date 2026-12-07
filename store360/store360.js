@@ -200,6 +200,7 @@
   }
   // MTO pending cells: backlog since the start date (all months) with this month shown underneath
   function mtoCells(ids, b) {
+    function td(html, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</td>'; }
     var mb = E.mtoBacklog(D, Array.isArray(ids) ? ids : [ids]);
     if (!mb) return td('<b>' + int(b.mtoOpenDocs) + '</b><div class="small muted">of ' + int(b.mtoDocs) + ' booked</div>', 'n') + td('<b>' + lakh(b.mtoOpen) + '</b><div class="small muted">of ' + lakh(b.mtoBooked) + ' booked</div>', 'n');
     return td('<b>' + int(mb.docs) + '</b><div class="small muted">this month ' + int(b.mtoOpenDocs) + '</div>', 'n') + td('<b>' + lakh(mb.net) + '</b><div class="small muted">this month ' + lakh(b.mtoOpen) + '</div>', 'n');
