@@ -56,6 +56,9 @@ SALES = f"`{PROJECT}.ornaverse_erp_administration.Sales_overview_table`"
 PHONE = "RIGHT(REGEXP_REPLACE(COALESCE({c}, ''), r'[^0-9]', ''), 10)"
 
 
+MTO_BACKLOG_FROM = "2026-10-01"
+
+
 def queries(S, T, H0, gst, evre):
     """S = month start, T = data-through date, H0 = first day of the inventory history window."""
     q = {}
@@ -83,6 +86,16 @@ def queries(S, T, H0, gst, evre):
         COUNT(DISTINCT s.document_no) mto_docs, COUNT(DISTINCT IF(ref.r IS NULL, s.document_no, NULL)) mto_open_docs
       FROM {SALES} s LEFT JOIN ref ON ref.r = s.document_no
       WHERE Channel='Store' AND Fullfillment='MTO' AND Transaction_Date BETWEEN '{S}' AND '{T}'
+      GROUP BY 1,2 HAVING store IS NOT NULL"""
+    # MTO backlog: every MTO booked from MTO_BACKLOG_FROM up to today that is still not billed (open), per store and booking month.
+    q["mto_backlog"] = f"""
+      WITH ref AS (
+        SELECT DISTINCT MTO_doc_no r FROM {SALES} WHERE Fullfillment='Rts' AND MTO_doc_no IS NOT NULL AND MTO_doc_no != ''
+        UNION DISTINCT SELECT document_no FROM `{PROJECT}.ornaverse_erp_administration.mto_order_exclude`)
+      SELECT {STORE_BY_CODE} store, FORMAT_DATE('%Y-%m', Transaction_Date) m,
+        COUNT(DISTINCT s.document_no) docs, SUM(gross_amount)/{gst} net, CAST(MIN(Transaction_Date) AS STRING) oldest
+      FROM {SALES} s LEFT JOIN ref ON ref.r = s.document_no
+      WHERE Channel='Store' AND Fullfillment='MTO' AND Transaction_Date >= '{MTO_BACKLOG_FROM}' AND ref.r IS NULL
       GROUP BY 1,2 HAVING store IS NOT NULL"""
     # 2. Verified footfall: distinct shopping party (phone) per store per day.
     #    check-in rows of the walk-in log (state IS NULL) UNION buyers (Rts / MTO booking).
@@ -205,6 +218,8 @@ def queries(S, T, H0, gst, evre):
       FROM `{PROJECT}.ds_imputed_reporting.google_rating_daily_dfs`
       WHERE new_reviews IS NOT NULL AND report_date BETWEEN '{S}' AND '{T}'
       GROUP BY 1,2 HAVING store IS NOT NULL"""
+    q["gbp_reviews_asof"] = f"""
+      SELECT CAST(MAX(report_date) AS STRING) d FROM `{PROJECT}.ds_imputed_reporting.google_rating_daily_dfs` WHERE new_reviews IS NOT NULL"""
     q["buyers_daily"] = f"""
       WITH b AS (
         SELECT {STORE_BY_CODE} store, Transaction_Date d,
@@ -842,6 +857,7 @@ def build_payload(month=None, client=None, quiet=False, inventory=None):
         "atv_daily": plans["aov"],
         "target_sheet": {"id": TARGET_SHEET_ID, "error": sheet_err},
         "gbp_reviews": gbp_reviews,
+        "gbp_reviews_asof": ((res.get("gbp_reviews_asof") or [{}])[0] or {}).get("d"),
         "agent_calls": agent_calls,
         "buyers": buyers,
         "buyer_sales": buyer_sales,
@@ -863,6 +879,8 @@ def build_payload(month=None, client=None, quiet=False, inventory=None):
         "prev": prev,
         "repeat": {r["store"]: r for r in res["repeat"] or []} if res["repeat"] is not None else None,
         "history": history,
+        "mto_backlog": res.get("mto_backlog"),
+        "mto_backlog_from": MTO_BACKLOG_FROM,
         "inventory": res["inventory"],
         "inventory_meta": inv_meta,
         "jc": res["jc"] or [],

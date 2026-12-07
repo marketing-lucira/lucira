@@ -198,6 +198,12 @@
     h += '<tr class="total"><td>Average of days</td>' + stores.map(function (x) { var a = E.amplyRange(D, x.id, rg); return c(a ? a.avg : null); }).join('') + '</tr></tbody></table></div><div class="small muted" style="margin-top:8px">Source: Amply export, column Completion Rate, one value per store per day. Score for the month = simple average of these days. Bangalore in the export is mapped to Malleshwaram; Kondapur, Somajiguda and Total rows are ignored.</div></div>';
     return h;
   }
+  // MTO pending cells: backlog since the start date (all months) with this month shown underneath
+  function mtoCells(ids, b) {
+    var mb = E.mtoBacklog(D, Array.isArray(ids) ? ids : [ids]);
+    if (!mb) return td('<b>' + int(b.mtoOpenDocs) + '</b><div class="small muted">of ' + int(b.mtoDocs) + ' booked</div>', 'n') + td('<b>' + lakh(b.mtoOpen) + '</b><div class="small muted">of ' + lakh(b.mtoBooked) + ' booked</div>', 'n');
+    return td('<b>' + int(mb.docs) + '</b><div class="small muted">this month ' + int(b.mtoOpenDocs) + '</div>', 'n') + td('<b>' + lakh(mb.net) + '</b><div class="small muted">this month ' + lakh(b.mtoOpen) + '</div>', 'n');
+  }
   // totals over the selected stores
   function sumBlocks(vs) {
     var T = { target: 0, rts: 0, ret: 0, billed: 0, mtoOpen: 0, mtoBooked: 0, mtoDocs: 0, mtoOpenDocs: 0, orders: 0, walkins: 0, ev: 0, inv: 0, qty: 0, calls: 0, conn: 0, talk: 0,
@@ -217,14 +223,14 @@
   // ---------- Dashboard: score cards ----------
   function viewTiles() {
     var vs = visibleStores(), rg = E.clampRange(D, state.from, state.to), pr = E.prevRange(D, rg), T = sumBlocks(vs);
-    var RV = E.reviewTotals(D, vs.map(function (x) { return x.id; }), rg.from, rg.to);
+    var RV = E.reviewTotals(D, vs.map(function (x) { return x.id; }), rg.from, rg.to), MB = E.mtoBacklog(D, vs.map(function (x) { return x.id; }));
     var h = '', rl = rg.from === D.meta.month_start ? 'MTD' : day(rg.from) + ' to ' + day(rg.to);
     function mtd(label, exp, act, f) { return exp ? '<div class="mtd"><b>' + label + ' ' + f(exp) + '</b>' + (act != null ? ' · done ' + f(act) + ' = <b>' + pct(act / exp) + '</b>' : '') + '</div>' : ''; }
     if (!D.meta.closed) h += '<div class="banner">Month in progress: scores show <b>earned points out of available points</b> and the final band is held back until month end and until every input and target is in (see <a href="#" data-tabgo="checks">Data &amp; checks</a>). Range: <b>' + dayName(rg.from) + ' ' + day(rg.from) + ' to ' + dayName(rg.to) + ' ' + day(rg.to) + '</b>' + (pr ? ' · compared with ' + pr.label + ' (' + day(pr.from) + ' to ' + day(pr.to) + ')' : '') + '.</div>';
     var wgreen = (D.config && D.config.walkin_conversion_green) || 0.6;
     function tile(k, v, sub, cls, st) {
       var lab = st === true ? '<div class="stat">Controlled / On Track</div>' : st === false ? '<div class="stat">Critical / Below Target</div>' : '';
-      return '<div class="tile ' + (cls || '') + (st === true ? ' ok' : st === false ? ' bad' : '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + sub + '</div>' + lab + '</div>';
+      return '<div class="tile ' + (cls || '') + (st === true ? ' ok' : st === false ? ' bad' : '') + '"><div class="k">' + k + ib(k) + '</div><div class="v">' + v + '</div><div class="s">' + sub + '</div>' + lab + '</div>';
     }
     h += '<div class="grid tiles">' +
       tile('Target (month)', lakh(T.target), vs.length + ' store' + (vs.length > 1 ? 's' : '') + (T.expected ? '<div class="mtd"><b>Target ' + rl + ' ' + lakh(T.expected) + '</b></div>' : ''), 't1') +
@@ -236,9 +242,9 @@
       tile('AOV', inr(T.orders ? T.billed / T.orders : null), 'Billed ÷ orders' + (T.hasPrev && T.pOrders ? cmp(T.billed / T.orders, T.pBilled / T.pOrders, inr) : '') + (T.atvAll && T.atvWn ? mtd('Target', T.atvW / T.atvWn, T.orders ? T.billed / T.orders : null, inr) : ''), 't2', T.atvAll && T.atvWn && T.orders ? T.billed / T.orders >= T.atvW / T.atvWn : undefined) +
       tile('Walk-in target', int(T.wT), 'Month target' + mtd('Should be ' + rl, T.wExp, null, function (v) { return int(Math.round(v)); }), 't2') +
       tile('Walk-ins', int(T.walkins), int(T.ev) + ' event walk-ins removed' + (T.hasPrev ? cmp(T.walkins, T.pWalk, int) : '') + mtd('Should be ' + rl, T.wExp, T.walkins, function (v) { return int(Math.round(v)); }), 't2', T.wExp ? T.walkins / T.wExp >= 1 : undefined) +
-      tile('Buyer reviews', RV ? (RV.customers ? bigChip(RV.reviews / RV.customers, 'good') : '–') : '–', RV ? int(RV.reviews) + ' Google reviews ÷ ' + int(RV.customers) + ' unique customers · ' + rl : 'No review data for these stores', 't2') +
+      tile('Buyer reviews', RV ? (RV.customers ? bigChip(RV.reviews / RV.customers, 'good') : '–') : '–', RV ? int(RV.reviews) + ' Google reviews ÷ ' + int(RV.customers) + ' unique customers · ' + rl + (D.gbp_reviews_asof && D.gbp_reviews_asof < rg.to ? '<div class="mtd">Review feed updated till <b>' + day(D.gbp_reviews_asof) + '</b></div>' : '') : 'No review data for these stores', 't2') +
       tile('Walk-in conversion', T.walkins ? bigChip(T.orders / T.walkins, walkCls(T.orders / T.walkins)) : '–', 'Orders ÷ walk-ins · green from 60%<div class="mtd"><b>Target 60%</b>' + (T.walkins ? ' · now <b>' + pct(T.orders / T.walkins) + '</b>' : '') + '</div>', 't2', T.walkins ? T.orders / T.walkins >= wgreen : undefined) +
-      tile('MTO pending', lakh(T.mtoOpen), int(T.mtoOpenDocs) + ' orders booked, not yet billed', 't3') +
+      tile('MTO pending', MB ? lakh(MB.net) : lakh(T.mtoOpen), MB ? int(MB.docs) + ' orders booked since ' + day(MB.from) + ', not yet billed' + (MB.oldest ? ' · oldest ' + day(MB.oldest) : '') + '<div class="mtd">Booked this month: <b>' + lakh(T.mtoOpen) + '</b> · ' + int(T.mtoOpenDocs) + ' orders</div>' : int(T.mtoOpenDocs) + ' orders booked, not yet billed', 't3') +
       tile('Live inventory', lakh(T.inv), int(T.qty) + ' pcs · PP Inventory Margin tab', 't4') +
       tile('Calls dialled', int(T.calls), int(T.conn) + ' connected (' + (T.calls ? pct(T.conn / T.calls) : '–') + ')' + mtd('Target ' + rl, T.callT, T.calls, int), 't5', T.callT ? T.calls / T.callT >= 1 : undefined) +
       tile('Talk time', fmtTalk(T.talk), 'FreJun, answered calls', 't5') + '</div>';
@@ -252,7 +258,7 @@
     var notSet = '<span class="chip neutral">○ Not set</span>';
     var h = '<div class="card"><h3>Store wise <small>click a store for its score and detail · scroll sideways, the Store column stays fixed</small></h3><div class="tw"><table class="compact frozen"><thead>' +
       '<tr class="grp"><th rowspan="2" class="stick">Store</th><th colspan="3" class="g1">Revenue</th><th colspan="3" class="g2">Walk-ins</th><th colspan="2" class="g3">Orders</th><th colspan="3" class="g4">AOV</th><th colspan="2" class="g5">MTO</th><th class="g6">Inventory</th><th class="g6">Amply</th><th class="g2">Google</th><th colspan="3" class="g7">FreJun calls</th></tr>' +
-      '<tr><th class="n">Target</th><th class="n">RTS</th><th class="n">Conv %</th><th class="n">Walk-in target</th><th class="n">Walk-ins</th><th class="n">Ach %</th><th class="n">Order count</th><th class="n">Conv %</th><th class="n">AOV target</th><th class="n">AOV</th><th class="n">Conv %</th><th class="n">MTO pending orders</th><th class="n">MTO pending value</th><th class="n">Live inventory</th><th class="n">Completion %</th><th class="n">Rating</th><th class="n">Calls dialled</th><th class="n">Connected</th><th class="n">Talk time</th></tr></thead><tbody>';
+      '<tr><th class="n">Target</th><th class="n">RTS</th><th class="n">Conv %</th><th class="n">Walk-in target</th><th class="n">Walk-ins</th><th class="n">Ach %</th><th class="n">Order count</th><th class="n">Conv %</th><th class="n">AOV target</th><th class="n">AOV</th><th class="n">Conv %</th><th class="n">MTO pending orders (since Oct)</th><th class="n">MTO pending value (since Oct)</th><th class="n">Live inventory</th><th class="n">Completion %</th><th class="n">Rating</th><th class="n">Calls dialled</th><th class="n">Connected</th><th class="n">Talk time</th></tr></thead><tbody>';
     vs.forEach(function (x) {
       var sc = SC[x.id], b = sc.block, rv = row(sc, 'revenue'), ft = row(sc, 'footfall'), iv = sc.inventory;
       var wAtt = ft.target ? b.walkins / ft.target : null, aAtt = b.atvTarget && b.atv ? b.atv / b.atvTarget : null;
@@ -268,8 +274,7 @@
         td(b.atvTarget ? inr(b.atvTarget) : notSet, 'n') +
         td(b.atv == null ? '–' : '<b>' + inr(b.atv) + '</b>', 'n') +
         td(aAtt == null ? '–' : bigChip(aAtt, aAtt >= 1 ? 'good' : 'crit') + '<div class="cmp ' + (aAtt >= 1 ? 'up' : 'down') + '">' + pct(Math.abs(1 - aAtt)) + (aAtt >= 1 ? ' above' : ' below') + ' target<br>(' + (aAtt >= 1 ? '+' : '−') + inr(Math.abs(b.atv - b.atvTarget)) + ')</div>', 'n') +
-        td('<b>' + int(b.mtoOpenDocs) + '</b><div class="small muted">of ' + int(b.mtoDocs) + ' booked</div>', 'n') +
-        td('<b>' + lakh(b.mtoOpen) + '</b><div class="small muted">of ' + lakh(b.mtoBooked) + ' booked</div>', 'n') +
+        mtoCells(x.id, b) +
         td('<b>' + lakh(iv.stockValue) + '</b><div class="small muted">' + int(iv.pieces) + ' pcs</div>', 'n') +
         td(amplyCell(b.amply, row(sc, 'amply').target), 'n') +
         googleCells(x) +
@@ -284,7 +289,7 @@
       td(int(T.wT), 'n') + td('<b>' + int(T.walkins) + '</b>', 'n') + td((wAttT == null ? '–' : bigChip(wAttT, walkCls(wAttT))) + projLine(T.projWalk, T.wT, int), 'n') +
       td('<b>' + int(T.orders) + '</b>', 'n') + td(T.walkins ? bigChip(T.orders / T.walkins, walkCls(T.orders / T.walkins)) : '–', 'n') +
       td('', 'n') + td(tAtv == null ? '–' : '<b>' + inr(tAtv) + '</b>', 'n') + td('', 'n') +
-      td('<b>' + int(T.mtoOpenDocs) + '</b><div class="small muted">of ' + int(T.mtoDocs) + ' booked</div>', 'n') + td('<b>' + lakh(T.mtoOpen) + '</b><div class="small muted">of ' + lakh(T.mtoBooked) + ' booked</div>', 'n') +
+      mtoCells(vs.map(function (x) { return x.id; }), { mtoOpenDocs: T.mtoOpenDocs, mtoOpen: T.mtoOpen }) +
       td('<b>' + lakh(T.inv) + '</b><div class="small muted">' + int(T.qty) + ' pcs</div>', 'n') +
       td(amplyCell(amplyAvg(vs), null), 'n') +
       googleTotal(vs) +
@@ -583,6 +588,131 @@
   // ---------- More KPIs (UPT, MoM, turnover, categories, customers, diamonds, ageing, top lists) ----------
   function sgnPct(p) { return p == null ? '–' : (p >= 0 ? '▲ ' : '▼ ') + Math.abs(p * 100).toFixed(1) + '%'; }
   function statChip(ok, txt) { return '<span class="chip big ' + (ok ? 'good' : 'crit') + '">' + txt + '</span>'; }
+
+  // ---- (i) info buttons on KPI tiles: what it is, how it is calculated, where the data comes from ----
+  var TILE_INFO = {
+    'Target (month)': 'Sum of the day-wise revenue targets of the selected stores for the whole month. Source: Google Sheet Store target (day-wise tab). The line below shows the target for the days gone so far.',
+    'Billed (RTS − returns)': 'Net billed sales = delivered and billed (RTS) minus billed returns, store channel, before GST. Source: ERP Sales_overview_table. Should be MTD = day-wise target of the days gone so far; the percentage is billed divided by that.',
+    'MTD sales achievement': 'Billed sales divided by the target of the days gone so far (not the full month). 100% or more means on or ahead of plan.',
+    'RTS': 'Sales delivered and billed at the store (Fullfillment = Rts), before GST. Returns are not deducted here.',
+    'Returns': 'Billed returns (Fullfillment = Billed Returns) in the selected dates. Shown as a negative number and already deducted in Billed.',
+    'Orders': 'Count of distinct RTS invoices (bills). Should be MTD = bills target from the day-wise sheet for the days gone so far.',
+    'AOV': 'Average order value = billed sales divided by orders. Target is the day-wise AOV from the Google Sheet (average of the days).',
+    'Walk-in target': 'Sum of the day-wise footfall targets for the month from the Google Sheet. The line below is the target for the days gone so far.',
+    'Walk-ins': 'Distinct customers (by mobile) per store per day, from walk-in check-ins plus store buyers. Event and activity walk-ins are removed. Source: Lucira_Prod.customer_walkin and ERP sales.',
+    'Buyer reviews': 'Google reviews received divided by unique store buyers in the selected dates. Reviews come from ds_imputed_reporting.google_rating_daily_dfs (daily new reviews); buyers are distinct mobiles with a billed RTS invoice. Needs the review feed to be current.',
+    'Walk-in conversion': 'Orders divided by walk-ins. Green from 60% (set in inputs).',
+    'MTO pending': 'Made-to-order orders booked at the store since 1 Oct and not billed yet (not billed as an Rts, not in mto_order_exclude), value and count, as of now. Below it: the part booked this month. Source: ERP Sales_overview_table, Fullfillment = MTO.',
+    'Live inventory': 'Current stock of the selected stores at cost (Live_inventory item_cost; not-sellable locations and allocated pieces removed) with the piece count. Selling value is on the Inventory tab.',
+    'Calls dialled': 'Outgoing FreJun calls from the store logins (and agents tagged to the store). Connected = answered with talk time over 30 seconds. Target = calls per trading day x days gone. Source: frejun_data.frejun_call_log.',
+    'Talk time': 'Total talk time of answered FreJun calls in the selected dates (hh:mm:ss).',
+    'UPT · units per transaction': 'Pieces sold on RTS invoices divided by the number of RTS invoices. Source: Sales_overview_table pieces.',
+    'MoM growth': 'Billed sales of the selected days compared with the same days of the previous month. YoY shows only for stores with a full year of sales history.',
+    'Stock turnover': 'Annualised six-month sales divided by current stock at selling value. Higher is faster moving stock; ideal is 6 times.',
+    'New customers': 'Buyers whose first-ever purchase at a Lucira store falls inside the selected dates, as a share of all buyers (and of sales).',
+    'Repeat customers': 'Buyers who had already bought at a Lucira store before the selected dates, as a share of all buyers (and of sales).',
+    'Diamond carat sold': 'Total diamond weight (carat) sold net of returns in the selected dates. Source: Sales_overview_table diamond_weight. Category split is on the More KPIs tab.',
+    'Ageing stock above 180 days': 'Pieces and cost of stock whose document date is older than 180 days, as of the latest build. Source: Live_inventory document_date.',
+    'Scheme enrolments': 'Active scheme enrolments in the selected dates (cancelled ones removed) and the average scheme value. Source: Pos.scheme_enrollment.'
+  };
+  function ib(k) { var t = TILE_INFO[k.replace(/<[^>]*>/g, '')]; return t ? '<span class="ib" tabindex="0" role="button" aria-label="How is this calculated" data-k="' + esc(k.replace(/<[^>]*>/g, '')) + '" data-info="' + esc(t) + '">i</span>' : ''; }
+  // ---- click on (i): the data behind the tile (by store, by day) + Excel download ----
+  var DUMP = {};
+  function dumpSpecs() {
+    var F = { lakh: lakh, int: int, inr: inr, n1: n1, n2: function (v) { return v == null ? '–' : Number(v).toFixed(2); }, pct: function (v) { return pct(v, 1); }, talk: fmtTalk, sgn: function (v) { return v == null ? '–' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%'; }, x: function (v) { return v == null ? '–' : v.toFixed(1) + '×'; } };
+    function dv(s, d, f) { var c = (D.daily[s] || {})[d]; return (c && c[f]) || 0; }
+    function rt(s, d) { var r = E.revDaily ? null : null; var m = D.revenue_daily && D.revenue_daily[s]; return m ? (m[d] || 0) : null; }
+    function ot(s, d) { var m = D.orders_daily && D.orders_daily[s]; return m ? (m[d] || 0) : null; }
+    function ft(s, d) { var m = D.footfall_daily && D.footfall_daily[s]; return m ? (m[d] || 0) : null; }
+    function cat(s, d, i) { var m = ((D.sales_cat || {})[s] || {})[d], t = 0; if (m) Object.keys(m).forEach(function (c) { t += m[c][i]; }); return t; }
+    function sch(s, d, i) { var m = ((D.scheme_val || {})[s] || {})[d]; return m ? m[i] : 0; }
+    function prevRev(s, d) { var pv = D.prev && D.prev.daily && D.prev.daily[s]; if (!pv) return null; var pm = D.prev.month_start.slice(0, 7), x = pv[pm + '-' + d.slice(8)]; return x ? x.rev || 0 : 0; }
+    function ratio(a, b) { return function (p) { return p[b] ? p[a] / p[b] : null; }; }
+    var P = function (k, label, f, fmt, o) { var r = { k: k, label: label, f: f, fmt: fmt }; if (o) for (var i in o) r[i] = o[i]; return r; };
+    var S = {};
+    S['Target (month)'] = { full: true, parts: [P('t', 'Revenue target', function (s, d) { return rt(s, d); }, F.lakh)] };
+    S['Billed (RTS − returns)'] = S['MTD sales achievement'] = { parts: [P('a', 'Billed', function (s, d) { return dv(s, d, 'rev'); }, F.lakh), P('t', 'Target', function (s, d) { return rt(s, d); }, F.lakh)], derived: [{ label: 'Achievement', fmt: F.pct, f: ratio('a', 't') }] };
+    S['RTS'] = { parts: [P('a', 'RTS sales', function (s, d) { return dv(s, d, 'rts'); }, F.lakh)] };
+    S['Returns'] = { parts: [P('a', 'Billed returns', function (s, d) { return dv(s, d, 'ret'); }, F.lakh), P('n', 'Return docs', function (s, d) { return dv(s, d, 'retdocs'); }, F.int)] };
+    S['Orders'] = { parts: [P('a', 'Orders (RTS invoices)', function (s, d) { return dv(s, d, 'inv'); }, F.int), P('t', 'Bills target', function (s, d) { return ot(s, d); }, F.int)], derived: [{ label: 'Achievement', fmt: F.pct, f: ratio('a', 't') }] };
+    S['AOV'] = { parts: [P('a', 'Billed', function (s, d) { return dv(s, d, 'rev'); }, F.lakh), P('n', 'Orders', function (s, d) { return dv(s, d, 'inv'); }, F.int)], derived: [{ label: 'AOV', fmt: F.inr, f: ratio('a', 'n') }] };
+    S['Walk-in target'] = { full: true, parts: [P('t', 'Footfall target', function (s, d) { return ft(s, d); }, F.int)] };
+    S['Walk-ins'] = { parts: [P('a', 'Walk-ins', function (s, d) { return dv(s, d, 'visits'); }, F.int), P('c', 'Check-ins', function (s, d) { return dv(s, d, 'checkins'); }, F.int), P('e', 'Event walk-ins removed', function (s, d) { return dv(s, d, 'evt'); }, F.int), P('t', 'Footfall target', function (s, d) { return ft(s, d); }, F.int)], derived: [{ label: 'Achievement', fmt: F.pct, f: ratio('a', 't') }] };
+    S['Walk-in conversion'] = { parts: [P('o', 'Orders', function (s, d) { return dv(s, d, 'inv'); }, F.int), P('w', 'Walk-ins', function (s, d) { return dv(s, d, 'visits'); }, F.int)], derived: [{ label: 'Conversion', fmt: F.pct, f: ratio('o', 'w') }] };
+    S['MTO pending'] = D.mto_backlog ? { storeOnly: function (s) { var mb = E.mtoBacklog(D, [s]), ms = Object.keys(mb.byMonth).sort(), r = [['Pending orders', F.int, mb.docs], ['Pending value', F.lakh, mb.net], ['Oldest booking', function (v) { return day(v); }, mb.oldest]]; ms.forEach(function (m) { r.push([monthName(m) + ' orders', F.int, mb.byMonth[m][0]]); r.push([monthName(m) + ' value', F.lakh, mb.byMonth[m][1]]); }); return r; } } : { parts: [P('a', 'MTO booked, not billed', function (s, d) { return dv(s, d, 'mtoopen'); }, F.lakh), P('n', 'Orders', function (s, d) { return dv(s, d, 'mtoopendocs'); }, F.int)] };
+    S['Calls dialled'] = { parts: [P('a', 'Calls dialled', function (s, d) { return dv(s, d, 'calls'); }, F.int), P('c', 'Connected (30s+)', function (s, d) { return dv(s, d, 'conn'); }, F.int), P('t', 'Talk time', function (s, d) { return dv(s, d, 'talk'); }, F.talk)], derived: [{ label: 'Connect rate', fmt: F.pct, f: ratio('c', 'a') }] };
+    S['Talk time'] = { parts: [P('t', 'Talk time', function (s, d) { return dv(s, d, 'talk'); }, F.talk), P('a', 'Calls dialled', function (s, d) { return dv(s, d, 'calls'); }, F.int)] };
+    S['UPT · units per transaction'] = { parts: [P('p', 'Pieces sold', function (s, d) { return cat(s, d, 1); }, F.int), P('n', 'RTS invoices', function (s, d) { return dv(s, d, 'inv'); }, F.int)], derived: [{ label: 'UPT', fmt: F.n2, f: ratio('p', 'n') }] };
+    S['MoM growth'] = { parts: [P('a', 'This month', function (s, d) { return dv(s, d, 'rev'); }, F.lakh), P('p', 'Same day last month', function (s, d) { return prevRev(s, d); }, F.lakh)], derived: [{ label: 'MoM', fmt: F.sgn, f: function (p) { return p.p ? p.a / p.p - 1 : null; } }] };
+    S['Diamond carat sold'] = { parts: [P('a', 'Diamond carat', function (s, d) { return cat(s, d, 2); }, F.n2), P('n', 'Net sales', function (s, d) { return cat(s, d, 0); }, F.lakh), P('p', 'Pieces', function (s, d) { return cat(s, d, 1); }, F.int)] };
+    S['Scheme enrolments'] = { parts: [P('n', 'Enrolments', function (s, d) { return sch(s, d, 0); }, F.int), P('a', 'Scheme value', function (s, d) { return sch(s, d, 1); }, F.inr)], derived: [{ label: 'Average value', fmt: F.inr, f: ratio('a', 'n') }] };
+    S['Buyer reviews'] = { custom: 'reviews' };
+    S['Live inventory'] = { storeOnly: function (s) { var v = SC[s].inventory; return [['Stock value (cost)', F.lakh, v.stockValue], ['Pieces', F.int, v.pieces], ['Selling value', F.lakh, v.sellValue], ['Ceiling', F.lakh, v.ceiling]]; } };
+    S['Stock turnover'] = { storeOnly: function (s) { var v = E.inventoryView(D, s); return [['Six-month sales', F.lakh, v.sixMonthSales], ['Stock at selling value', F.lakh, v.sellValue], ['Turnover (annualised)', F.x, v.sixMonthSales != null && v.sellValue > 0 ? v.sixMonthSales * 2 / v.sellValue : null]]; } };
+    S['New customers'] = S['Repeat customers'] = { storeOnly: function (s, rg) { var n = E.newRepeat(D, [s], rg.from, rg.to); return [['New buyers', F.int, n.newN], ['Repeat buyers', F.int, n.repN], ['New share', F.pct, n.newPct], ['Sales from new', F.lakh, n.newSales], ['Sales from repeat', F.lakh, n.repSales]]; } };
+    S['Ageing stock above 180 days'] = { storeOnly: function (s) { var a = E.ageingStats(D, [s]); return a ? [['Pieces above 180d', F.int, a.overPcs], ['Cost above 180d', F.lakh, a.overCost], ['All pieces', F.int, a.pcs], ['All cost', F.lakh, a.cost], ['Share of cost', F.pct, a.overCostPct], ['0-90d pcs', F.int, a.b.b1[0]], ['91-180d pcs', F.int, a.b.b2[0]], ['181-365d pcs', F.int, a.b.b3[0]], ['365d+ pcs', F.int, a.b.b4[0]]] : []; } };
+    return S;
+  }
+  function dumpTable(h, rows) {   // h: [labels], rows: [[cells]] (first cell label; last row may be total)
+    return '<div class="tw"><table><thead><tr>' + h.map(function (x, i) { return '<th' + (i ? ' class="n"' : '') + '>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r, ri) { return '<tr' + (r.total ? ' class="total"' : '') + '>' + r.cells.map(function (c, i) { return '<td' + (i ? ' class="n"' : '') + '>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function dumpBuild(key) {
+    var spec = dumpSpecs()[key]; if (!spec) return null;
+    var vs = visibleStores(), rg = E.clampRange(D, state.from, state.to), days = [], d0 = new Date(rg.from + 'T00:00:00Z'), d1 = new Date(rg.to + 'T00:00:00Z');
+    var all = []; (E.daysOfMonth ? E.daysOfMonth(D.meta) : []).forEach(function (d) { all.push(d); });
+    if (!all.length) { for (var x = new Date(D.meta.month_start + 'T00:00:00Z'); x <= new Date(D.meta.month_end + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1)) all.push(x.toISOString().slice(0, 10)); }
+    days = all.filter(function (d) { return spec.full ? true : d >= rg.from && d <= rg.to; });
+    var out = { title: key, byStore: null, byDay: null, xl: {} };
+    if (spec.storeOnly) {
+      var hdr = null, rows = [];
+      vs.forEach(function (st) { var cells = spec.storeOnly(st.id, rg); if (!hdr) hdr = ['Store'].concat(cells.map(function (c) { return c[0]; })); rows.push({ cells: [esc(st.name)].concat(cells.map(function (c) { return c[2] == null ? '–' : c[1](c[2]); })) }); });
+      out.byStore = dumpTable(hdr || ['Store'], rows); out.xl['By store'] = [hdr || ['Store']].concat(rows.map(function (r) { return r.cells.map(function (c) { return String(c).replace(/<[^>]*>/g, ''); }); }));
+      return out;
+    }
+    if (spec.custom === 'reviews') {
+      var sr = vs.map(function (st) { var q = E.reviewStats(D, st.id, rg.from, rg.to); return { cells: [esc(st.name), q ? int(q.reviews) : '–', q ? int(q.customers) : '–', q && q.customers ? pct(q.reviews / q.customers, 1) : '–'] }; });
+      out.byStore = dumpTable(['Store', 'Google reviews', 'Unique buyers', 'Review %'], sr);
+      var dr = days.map(function (d) { var rv = 0, cu = 0; vs.forEach(function (st) { var q = E.reviewStats(D, st.id, d, d); if (q) { rv += q.reviews; cu += q.customers; } }); return { cells: [day(d), int(rv), int(cu), cu ? pct(rv / cu, 1) : '–'] }; });
+      out.byDay = dumpTable(['Date', 'Google reviews', 'Buyers that day', 'Review %'], dr);
+      out.note = 'Review feed updated till ' + (D.gbp_reviews_asof ? day(D.gbp_reviews_asof) : 'unknown') + '.';
+      out.xl['By store'] = [['Store', 'Google reviews', 'Unique buyers']].concat(vs.map(function (st) { var q = E.reviewStats(D, st.id, rg.from, rg.to); return [st.name, q ? q.reviews : null, q ? q.customers : null]; }));
+      return out;
+    }
+    function sums(st) { var p = {}; spec.parts.forEach(function (c) { p[c.k] = null; }); days.forEach(function (d) { spec.parts.forEach(function (c) { var v = c.f(st, d); if (v != null) p[c.k] = (p[c.k] || 0) + v; }); }); return p; }
+    function cells(p) { return spec.parts.map(function (c) { return p[c.k] == null ? '–' : c.fmt(p[c.k]); }).concat((spec.derived || []).map(function (q) { return q.fmt(q.f(p)); })); }
+    var head = spec.parts.map(function (c) { return c.label; }).concat((spec.derived || []).map(function (q) { return q.label; }));
+    var tot = {}; spec.parts.forEach(function (c) { tot[c.k] = null; });
+    var srows = vs.map(function (st) { var p = sums(st.id); spec.parts.forEach(function (c) { if (p[c.k] != null) tot[c.k] = (tot[c.k] || 0) + p[c.k]; }); return { cells: [esc(st.name)].concat(cells(p)) }; });
+    srows.push({ total: true, cells: ['All selected stores'].concat(cells(tot)) });
+    out.byStore = dumpTable(['Store'].concat(head), srows);
+    var drows = days.map(function (d) { var p = {}; spec.parts.forEach(function (c) { p[c.k] = null; vs.forEach(function (st) { var v = c.f(st.id, d); if (v != null) p[c.k] = (p[c.k] || 0) + v; }); }); return { d: d, p: p, cells: [new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'UTC' })].concat(cells(p)) }; });
+    out.byDay = dumpTable(['Date'].concat(head), drows);
+    var plain = function (r) { return r.map(function (c) { return String(c).replace(/<[^>]*>/g, ''); }); };
+    out.xl['By store'] = [['Store'].concat(head)].concat(srows.map(function (r) { return plain(r.cells); }));
+    out.xl['By day'] = [['Date'].concat(head)].concat(drows.map(function (r) { return [r.d].concat(plain(r.cells).slice(1)); }));
+    var lng = [['Date', 'Store'].concat(head)];
+    days.forEach(function (d) { vs.forEach(function (st) { var p = {}; spec.parts.forEach(function (c) { p[c.k] = c.f(st.id, d); }); lng.push([d, st.name].concat(plain(cells(p)))); }); });
+    out.xl['Store x day'] = lng;
+    return out;
+  }
+  function openDump(key) {
+    var o = dumpBuild(key), info = TILE_INFO[key] || '', rg = E.clampRange(D, state.from, state.to);
+    var m = document.getElementById('dumpModal'); if (!m) { m = document.createElement('div'); m.id = 'dumpModal'; document.body.appendChild(m); }
+    if (!o) { return; }
+    DUMP.cur = o;
+    m.innerHTML = '<div class="dm-box"><div class="dm-head"><h3>' + esc(key) + ' <small>' + day(rg.from) + ' to ' + day(rg.to) + ' · ' + visibleStores().length + ' store(s)</small></h3><div><button class="btn" id="dmXl">Download Excel</button> <button class="btn" id="dmClose">Close</button></div></div>' +
+      '<div class="dm-info">' + esc(info) + (o.note ? ' <b>' + esc(o.note) + '</b>' : '') + '</div>' +
+      '<h4>By store</h4>' + o.byStore + (o.byDay ? '<h4>By day (all selected stores)</h4>' + o.byDay : '') + '</div>';
+    m.style.display = 'flex';
+  }
+  function closeDump() { var m = document.getElementById('dumpModal'); if (m) m.style.display = 'none'; }
+  function dumpExcel() {
+    var o = DUMP.cur; if (!o || typeof XLSX === 'undefined') return;
+    var wb = XLSX.utils.book_new();
+    Object.keys(o.xl).forEach(function (n) { XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(o.xl[n]), n); });
+    XLSX.writeFile(wb, 'Store360_' + o.title.replace(/[^A-Za-z0-9]+/g, '_') + '_' + D.meta.month + '.xlsx');
+  }
   var IDEAL_TURN = 6;
   function kpiSet(ids, rg) {
     return { upt: E.uptStats(D, ids, rg.from, rg.to), mom: E.momStats(D, ids, rg.from, rg.to), sch: E.schemeStats(D, ids, rg.from, rg.to), nr: E.newRepeat(D, ids, rg.from, rg.to),
@@ -594,7 +724,7 @@
     if (!D.sales_cat || !D.buyer_sales || !D.ageing) return '<div class="banner">This month was saved before these KPIs existed. Pick the latest month, or ask for the month to be rebuilt.</div>';
     function tile(k, v, s, st, cls) {
       var lab = st === true ? '<div class="stat">Controlled / On Track</div>' : st === false ? '<div class="stat">Critical / Below Target</div>' : '';
-      return '<div class="tile ' + (cls || 't2') + (st === true ? ' ok' : st === false ? ' bad' : '') + '"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div>' + lab + '</div>';
+      return '<div class="tile ' + (cls || 't2') + (st === true ? ' ok' : st === false ? ' bad' : '') + '"><div class="k">' + k + ib(k) + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div>' + lab + '</div>';
     }
     var m = K.mom, ag = K.ag, nr = K.nr, to = K.to;
     h += '<div class="grid tiles">' +
@@ -1093,7 +1223,7 @@
     D.stores.forEach(function (x) { names[x.id] = x.name; });
     var a = visibleStores().map(function (x) {
       var sc = SC[x.id], b = sc.block;
-      return { Store: x.name, Status: sc.status, 'Target (₹)': b.target, 'RTS (₹)': Math.round(b.rts), 'Returns (₹)': Math.round(b.ret), 'Billed = RTS - returns (₹)': Math.round(b.billed), 'Billed same days last month (₹)': b.prev ? Math.round(b.prev.rev) : null, 'Projection month end (₹)': Math.round(row(sc, 'revenue').projected || 0), 'Order target': row(sc, 'orders').target, 'ATV (₹)': b.atv == null ? null : Math.round(b.atv), 'ATV target (₹)': b.atvTarget, 'Walk-in target': row(sc, 'footfall').target, 'Walk-in conversion %': b.conversion == null ? null : Math.round(b.conversion * 1000) / 10, 'Inventory value (₹)': Math.round(sc.inventory.stockValue || 0), 'Inventory qty': sc.inventory.pieces, 'Billed vs target %': b.target ? Math.round(b.billed / b.target * 1000) / 10 : null, 'MTO pending (₹)': Math.round(b.mtoOpen), 'Orders (invoices)': b.orders, 'Walk-ins (events removed)': b.walkins, 'Event walk-ins removed': b.eventsRemoved, 'Score earned': Math.round(sc.earned * 10) / 10, 'Points available': sc.available, 'Inventory deduction': sc.deduction == null ? 'Pending' : Math.round(sc.deduction * 10) / 10, 'Score so far': Math.round(sc.running * 10) / 10 };
+      return { Store: x.name, Status: sc.status, 'Target (₹)': b.target, 'RTS (₹)': Math.round(b.rts), 'Returns (₹)': Math.round(b.ret), 'Billed = RTS - returns (₹)': Math.round(b.billed), 'Billed same days last month (₹)': b.prev ? Math.round(b.prev.rev) : null, 'Projection month end (₹)': Math.round(row(sc, 'revenue').projected || 0), 'Order target': row(sc, 'orders').target, 'ATV (₹)': b.atv == null ? null : Math.round(b.atv), 'ATV target (₹)': b.atvTarget, 'Walk-in target': row(sc, 'footfall').target, 'Walk-in conversion %': b.conversion == null ? null : Math.round(b.conversion * 1000) / 10, 'Inventory value (₹)': Math.round(sc.inventory.stockValue || 0), 'Inventory qty': sc.inventory.pieces, 'Billed vs target %': b.target ? Math.round(b.billed / b.target * 1000) / 10 : null, 'MTO pending since Oct (₹)': Math.round(((E.mtoBacklog(D, [x.id]) || {}).net != null ? E.mtoBacklog(D, [x.id]).net : b.mtoOpen)), 'MTO pending booked this month (₹)': Math.round(b.mtoOpen), 'Orders (invoices)': b.orders, 'Walk-ins (events removed)': b.walkins, 'Event walk-ins removed': b.eventsRemoved, 'Score earned': Math.round(sc.earned * 10) / 10, 'Points available': sc.available, 'Inventory deduction': sc.deduction == null ? 'Pending' : Math.round(sc.deduction * 10) / 10, 'Score so far': Math.round(sc.running * 10) / 10 };
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(a), 'Scorecard');
     var m = [];
@@ -1129,6 +1259,24 @@
     try { history.replaceState(null, '', '#' + state.tab); } catch (e) {}
     window.scrollTo(0, keep);
   }
+  // one shared tooltip for every (i) button: hover, focus or click
+  (function () {
+    var tip = document.createElement('div'); tip.id = 'ibTip'; document.body.appendChild(tip);
+    function show(b) {
+      tip.textContent = b.getAttribute('data-info'); tip.style.display = 'block';
+      var r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+      tip.style.top = (r.bottom + h + 14 > window.innerHeight ? Math.max(8, r.top - h - 8) : r.bottom + 8) + 'px';
+    }
+    function hide() { tip.style.display = 'none'; }
+    document.addEventListener('mouseover', function (e) { var b = e.target.closest && e.target.closest('.ib'); if (b) show(b); });
+    document.addEventListener('mouseout', function (e) { if (e.target.closest && e.target.closest('.ib')) hide(); });
+    document.addEventListener('focusin', function (e) { var b = e.target.closest && e.target.closest('.ib'); if (b) show(b); });
+    document.addEventListener('focusout', hide);
+    document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.ib'); if (b) { hide(); openDump(b.getAttribute('data-k')); } else hide(); if (e.target.id === 'dmClose' || e.target.id === 'dumpModal') closeDump(); if (e.target.id === 'dmXl') dumpExcel(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDump(); });
+    window.addEventListener('scroll', hide, true);
+  })();
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest('[data-tab],[data-tabgo],[data-store],[data-open],[data-inv],[data-scope],[data-preset],[data-sel],[data-cm],#aAdd,#aExport,#xlsxBtn,#tplTarget,#tplManual,#saveUpload,#amplyExport,#activityExport,#revDayExport,#loadTopC,#loadTopS'); if (!t) return;
     if (t.dataset.tab) { state.tab = t.dataset.tab; render(); window.scrollTo(0, 0); return; }

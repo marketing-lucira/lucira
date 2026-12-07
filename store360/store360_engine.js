@@ -82,7 +82,7 @@
 
   // Buyer review collection: Google reviews received / distinct store buyers (Rts) in the range
   function reviewStats(data, storeId, from, to) {
-    var rv = data.gbp_reviews && data.gbp_reviews[storeId], by = data.buyers && data.buyers[storeId];
+    var rv = data.gbp_reviews && (data.gbp_reviews[storeId] || {}), by = data.buyers && data.buyers[storeId];
     if (!rv || !by) return null;
     var n = 0, seen = {}, c = 0;
     Object.keys(rv).forEach(function (d) { if (d >= from && d <= to) n += rv[d] || 0; });
@@ -91,6 +91,17 @@
   }
 
 
+  // Open MTO (booked, not yet billed) since the backlog start date, as of the build time, for the given stores
+  function mtoBacklog(data, ids) {
+    if (!data.mto_backlog) return null;
+    var o = { docs: 0, net: 0, oldest: null, byMonth: {} };
+    data.mto_backlog.forEach(function (r) {
+      if (ids.indexOf(r.store) < 0) return;
+      o.docs += r.docs; o.net += r.net; if (!o.oldest || r.oldest < o.oldest) o.oldest = r.oldest;
+      var m = o.byMonth[r.m] || (o.byMonth[r.m] = [0, 0]); m[0] += r.docs; m[1] += r.net;
+    });
+    o.from = data.mto_backlog_from; return o;
+  }
   // ---- More KPIs (feedback 2026-11-27) ----------------------------------------------
   function inRng(d, from, to) { return d >= from && d <= to; }
   // Category-wise net sales, pieces and diamond carats for the selected stores and dates
@@ -779,7 +790,7 @@
 
   var api = { METRICS: METRICS, pointsForTarget: pointsForTarget, ratingPoints: ratingPoints, callsCredit: callsCredit,
     inventoryDeduction: inventoryDeduction, bandFor: bandFor, tradingDays: tradingDays, daysOfMonth: daysOfMonth, sumDaily: sumDaily,
-    scoreStore: scoreStore, blockFor: blockFor, trendSeries: trendSeries, walkTargets: walkTargets, walkWeeks: walkWeeks, prevRange: prevRange, prevSum: prevSum, inventoryView: inventoryView, dailySeries: dailySeries, amplyRange: amplyRange, catSales: catSales, uptStats: uptStats, momStats: momStats, schemeStats: schemeStats, newRepeat: newRepeat, ageingStats: ageingStats, turnoverStats: turnoverStats, reviewStats: reviewStats, reviewTotals: reviewTotals, weekly: weekly, rangeSum: rangeSum, weekBounds: weekBounds, weekStart: weekStart, addDays: addDays, clampRange: clampRange, monthProjection: monthProjection, jcView: jcView,
+    scoreStore: scoreStore, blockFor: blockFor, trendSeries: trendSeries, walkTargets: walkTargets, walkWeeks: walkWeeks, prevRange: prevRange, prevSum: prevSum, inventoryView: inventoryView, dailySeries: dailySeries, amplyRange: amplyRange, mtoBacklog: mtoBacklog, catSales: catSales, uptStats: uptStats, momStats: momStats, schemeStats: schemeStats, newRepeat: newRepeat, ageingStats: ageingStats, turnoverStats: turnoverStats, reviewStats: reviewStats, reviewTotals: reviewTotals, weekly: weekly, rangeSum: rangeSum, weekBounds: weekBounds, weekStart: weekStart, addDays: addDays, clampRange: clampRange, monthProjection: monthProjection, jcView: jcView,
     acceptanceChecks: acceptanceChecks, synthetic: synthetic, mergeMonths: mergeMonths };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Store360 = api;
 })(typeof window !== 'undefined' ? window : globalThis);
