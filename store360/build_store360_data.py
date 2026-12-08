@@ -832,10 +832,26 @@ def build_payload(month=None, client=None, quiet=False, inventory=None):
     manual = dict(inputs.get("months", {}).get(month, {}), **manual_from_uploads(up_manual))
     if activity_log is not None:                      # the table is the source: completed (not WIP) events per store
         manual["activity_counts"] = {s["id"]: sum(1 for a in activity_log if a["store_id"] == s["id"] and a["is_completed"]) for s in STORES}
+    J360 = _jc360_sheet()          # store team workbook: weekly targets per store (Scheme, Store Activity ...) and the activity list
+    wk_n = calendar.monthrange(y, m)[1] / 7.0
+    def put_target(sid_, metric_, val_, note_):
+        nonlocal targets
+        targets = [t for t in targets if not (t["store_id"] == sid_ and t["metric"] == metric_)]
+        targets.append({"store_id": sid_, "month": month, "metric": metric_, "target_value": float(val_), "unit": "", "version": 1, "status": "approved", "note": note_})
+    for s_ in STORES:
+        wm_ = ((J360.get("weekly") or {}).get(s_["id"]) or {}).get("metrics") or {}
+        for key_, metric_ in (("Scheme", "schemes"), ("Store Activity", "activities")):
+            wv_ = (wm_.get(key_) or {}).get("target")
+            if wv_:
+                put_target(s_["id"], metric_, round(wv_ * wk_n), "Store team workbook weekly target %s x %.1f weeks" % (wv_, wk_n))
+        acts_ = [a for a in (J360.get("activities") or []) if a.get("store") == s_["id"] and str(a.get("date") or "")[:7] == month]
+        if acts_:   # events updated in the workbook for this month/date: completed ones are the actual
+            manual.setdefault("activity_counts", {})[s_["id"]] = sum(1 for a in acts_ if a.get("done"))
     if activity_log is not None:     # target = events listed for the store in this month (not cancelled); none listed -> the default stays
         for s_ in STORES:
             n_ = sum(1 for a in activity_log if a["store_id"] == s_["id"] and str(a.get("status") or "").strip().lower() not in ("cancelled", "canceled", "dropped"))
-            if n_ > 0:
+            has_wb_ = ((((J360.get("weekly") or {}).get(s_["id"]) or {}).get("metrics") or {}).get("Store Activity") or {}).get("target")
+            if n_ > 0 and not has_wb_:
                 targets = [t for t in targets if not (t["store_id"] == s_["id"] and t["metric"] == "activities")]
                 targets.append({"store_id": s_["id"], "month": month, "metric": "activities", "target_value": float(n_), "unit": "activities", "version": 1,
                                 "status": "approved", "note": "Events listed for the store this month in the activity sheet (%d)" % n_})
@@ -917,7 +933,7 @@ def build_payload(month=None, client=None, quiet=False, inventory=None):
         "jc": res["jc"] or [],
         "jc_schemes": res["jc_schemes"] or [],
         "jc_targets": load_jc_targets(month),
-        "jc360_sheet": _jc360_sheet(),
+        "jc360_sheet": J360,
         "gbp": res["gbp"] or [],
         "freshness": {r["src"]: r["latest"] for r in res["freshness"] or []},
     }

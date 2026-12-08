@@ -897,7 +897,7 @@
     if (!j.sellers.length) h += '<tr><td colspan="16" class="muted">No billed invoices this month.</td></tr>';
     h += '<tr class="total"><td>Reconciliation: credited ' + lakh(j.credited) + ' + unassigned ' + lakh(j.unassigned) + ' + returns ' + lakh(j.returns) + '</td><td colspan="4"></td><td class="n">' + lakh(j.credited + j.unassigned + j.returns) + '</td><td colspan="10">POS net billed ' + lakh(j.posRevenue) + ' ' + (Math.abs(j.reconGap) < 1 ? '<span class="chip good">● ties</span>' : '<span class="chip crit">■ gap ' + lakh(j.reconGap) + '</span>') + '</td></tr></tbody></table></div>' +
       '<div class="small muted" style="margin-top:8px">Generated-visit credit needs a check-in that records the assisting JC and the outreach that caused it; the current walk-in log has neither field, so the column stays empty rather than showing zero. Calls are the FreJun calls tagged with that agent name (month to date); a dash means the shared store login is not tagged per agent, so the calls cannot be split by person. JC revenue targets come from the Google Sheet tab JC wise target (day-wise); the JC is matched to the POS employee name inside the same store. Jayanagar is not on the dashboard yet. Visit targets are not set.</div></div>';
-    return h + jcScoreCard(visibleStores().map(function (x) { return x.id; }));
+    return h;
   }
 
   // ---------- Weekly ----------
@@ -1362,6 +1362,7 @@
           '<td>' + day(r.date) + '</td><td>' + esc(r.product) + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.price) + '</td><td class="n">' + esc(r.pcs) + '</td><td>' + esc(r.karat) + '</td><td>' + esc(r.owner) + '</td><td class="small">' + esc(r.remarks) + '</td></tr>';
       });
     });
+    h += jcScoreCard(visibleStores().map(function (x) { return x.id; }));
     h += '<div class="card"><h3>Product requirements by store <small>Product Requirement tab · ' + day(X.reqFrom) + ' to ' + day(X.rg.to) + '</small></h3><div class="tw"><table class="compact jc360"><thead><tr><th>Store</th><th>Date</th><th>Product asked</th><th>Category / detail</th><th>Price range</th><th class="n">Pcs</th><th>Karat</th><th>Owner</th><th>HO remarks</th></tr></thead><tbody>' +
       (rb || '<tr><td colspan="9" class="muted">No requirement rows in this date range</td></tr>') + '</tbody></table></div></div>';
     return h;
