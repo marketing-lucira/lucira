@@ -648,7 +648,7 @@
     S['Walk-in target'] = { full: true, parts: [P('t', 'Footfall target', function (s, d) { return ft(s, d); }, F.int)] };
     S['Walk-ins'] = { parts: [P('a', 'Walk-ins', function (s, d) { return dv(s, d, 'visits'); }, F.int), P('c', 'Check-ins', function (s, d) { return dv(s, d, 'checkins'); }, F.int), P('e', 'Event walk-ins removed', function (s, d) { return dv(s, d, 'evt'); }, F.int), P('t', 'Footfall target', function (s, d) { return ft(s, d); }, F.int)], derived: [{ label: 'Achievement', fmt: F.pct, f: ratio('a', 't') }] };
     S['Walk-in conversion'] = { parts: [P('o', 'Orders', function (s, d) { return dv(s, d, 'inv'); }, F.int), P('w', 'Walk-ins', function (s, d) { return dv(s, d, 'visits'); }, F.int)], derived: [{ label: 'Conversion', fmt: F.pct, f: ratio('o', 'w') }] };
-    S['MTO pending'] = D.mto_backlog ? { storeOnly: function (s) { var mb = E.mtoBacklog(D, [s]), ms = Object.keys(mb.byMonth).sort(), r = [['Pending orders', F.int, mb.docs], ['Pending value', F.lakh, mb.net], ['Oldest booking', function (v) { return day(v); }, mb.oldest]]; ms.forEach(function (m) { r.push([monthName(m) + ' orders', F.int, mb.byMonth[m][0]]); r.push([monthName(m) + ' value', F.lakh, mb.byMonth[m][1]]); }); return r; } } : { parts: [P('a', 'MTO booked, not billed', function (s, d) { return dv(s, d, 'mtoopen'); }, F.lakh), P('n', 'Orders', function (s, d) { return dv(s, d, 'mtoopendocs'); }, F.int)] };
+    S['MTO pending'] = D.mto_backlog ? { storeOnly: function (s) { var mb = E.mtoBacklog(D, [s]), ms = Object.keys(E.mtoBacklog(D, visibleStores().map(function (x) { return x.id; })).byMonth).sort(), r = [['Pending orders', F.int, mb.docs], ['Pending value', F.lakh, mb.net], ['Oldest booking', function (v) { return day(v); }, mb.oldest]]; ms.forEach(function (m) { var bm = mb.byMonth[m] || [0, 0]; r.push([monthName(m) + ' orders', F.int, bm[0]]); r.push([monthName(m) + ' value', F.lakh, bm[1]]); }); return r; } } : { parts: [P('a', 'MTO booked, not billed', function (s, d) { return dv(s, d, 'mtoopen'); }, F.lakh), P('n', 'Orders', function (s, d) { return dv(s, d, 'mtoopendocs'); }, F.int)] };
     S['Calls dialled'] = { parts: [P('a', 'Calls dialled', function (s, d) { return dv(s, d, 'calls'); }, F.int), P('c', 'Connected (30s+)', function (s, d) { return dv(s, d, 'conn'); }, F.int), P('t', 'Talk time', function (s, d) { return dv(s, d, 'talk'); }, F.talk)], derived: [{ label: 'Connect rate', fmt: F.pct, f: ratio('c', 'a') }] };
     S['Talk time'] = { parts: [P('t', 'Talk time', function (s, d) { return dv(s, d, 'talk'); }, F.talk), P('a', 'Calls dialled', function (s, d) { return dv(s, d, 'calls'); }, F.int)] };
     S['UPT · units per transaction'] = { parts: [P('p', 'Pieces sold', function (s, d) { return cat(s, d, 1); }, F.int), P('n', 'RTS invoices', function (s, d) { return dv(s, d, 'inv'); }, F.int)], derived: [{ label: 'UPT', fmt: F.n2, f: ratio('p', 'n') }] };
@@ -677,6 +677,14 @@
       var hdr = null, rows = [];
       vs.forEach(function (st) { var cells = spec.storeOnly(st.id, rg); if (!hdr) hdr = ['Store'].concat(cells.map(function (c) { return c[0]; })); rows.push({ cells: [esc(st.name)].concat(cells.map(function (c) { return c[2] == null ? '–' : c[1](c[2]); })) }); });
       out.byStore = dumpTable(hdr || ['Store'], rows); out.xl['By store'] = [hdr || ['Store']].concat(rows.map(function (r) { return r.cells.map(function (c) { return String(c).replace(/<[^>]*>/g, ''); }); }));
+      if (key === 'MTO pending' && D.mto_backlog_docs) {   // document-wise list of every pending MTO order
+        var nm = {}; vs.forEach(function (st) { nm[st.id] = st.name; });
+        var dl = D.mto_backlog_docs.filter(function (r) { return nm[r.store]; }).sort(function (a, b) { return nm[a.store] < nm[b.store] ? -1 : nm[a.store] > nm[b.store] ? 1 : (a.d < b.d ? -1 : 1); });
+        var dh = ['Store', 'Document no', 'Booked on', 'Days pending', 'Customer', 'Mobile', 'Items', 'SKU', 'Pieces', 'Value (net)'];
+        out.docs = dumpTable(dh, dl.map(function (r) { return { cells: [esc(nm[r.store]), esc(String(r.doc)), day(r.d), int(r.age_days), esc(r.customer || '–'), esc(r.mobile == null ? '–' : String(r.mobile)), esc(r.items || '–'), esc(r.skus == null ? '–' : String(r.skus)), int(r.pcs), lakh(r.net)] }; }));
+        out.docsCount = dl.length;
+        out.xl['By document'] = [dh].concat(dl.map(function (r) { return [nm[r.store], String(r.doc), r.d, r.age_days, r.customer, r.mobile == null ? '' : String(r.mobile), r.items, r.skus == null ? '' : String(r.skus), r.pcs, Math.round(r.net)]; }));
+      }
       return out;
     }
     if (spec.custom === 'reviews') {
@@ -712,7 +720,7 @@
     DUMP.cur = o;
     m.innerHTML = '<div class="dm-box"><div class="dm-head"><h3>' + esc(key) + ' <small>' + day(rg.from) + ' to ' + day(rg.to) + ' · ' + visibleStores().length + ' store(s)</small></h3><div><button class="btn" id="dmXl">Download Excel</button> <button class="btn" id="dmClose">Close</button></div></div>' +
       '<div class="dm-info">' + esc(info) + (o.note ? ' <b>' + esc(o.note) + '</b>' : '') + '</div>' +
-      '<h4>By store</h4>' + o.byStore + (o.byDay ? '<h4>By day (all selected stores)</h4>' + o.byDay : '') + '</div>';
+      '<h4>By store</h4>' + o.byStore + (o.docs ? '<h4>By document (' + int(o.docsCount) + ' pending orders)</h4>' + o.docs : '') + (o.byDay ? '<h4>By day (all selected stores)</h4>' + o.byDay : '') + '</div>';
     m.style.display = 'flex';
   }
   function closeDump() { var m = document.getElementById('dumpModal'); if (m) m.style.display = 'none'; }
@@ -1305,7 +1313,8 @@
     var X = jc360Data(), J = X.J, h = '', T = { tgt: 0, mtd: 0, ach: 0, wt: 0, wa: 0, sch: 0, calls: 0, vd: 0, act: 0, actDone: 0, req: 0 };
     function chipAtt(a) { return a == null ? '<span class="muted">–</span>' : bigChip(a, a >= 1 ? 'good' : a >= 0.8 ? 'warn' : 'crit'); }
     function nz(v) { return v == null || v === '' ? '<span class="muted">–</span>' : typeof v === 'number' ? int(v) : esc(v); }
-    var body = '';
+    var body = '', SCR = {};
+    E.jcScorecard(D, visibleStores().map(function (x) { return x.id; }), SC, function (st, nm) { return callsForJC(st, nm, D.meta.month_start, D.meta.data_through); }).forEach(function (r) { SCR[r.store + '|' + r.name] = r; });
     X.rows.forEach(function (R) {
       var n = Math.max(1, R.jcs.length), first = true;
       T.act += R.acts.length; T.actDone += R.actDone; T.req += R.reqs.length;
@@ -1316,7 +1325,7 @@
         '<td rowspan="' + n + '" class="n mrg"><b>' + int(R.reqs.length) + '</b><div class="small muted">products asked</div></td>' +
         '<td rowspan="' + n + '" class="n mrg">' + (R.sop == null ? '<span class="muted">–</span>' : esc(typeof R.sop === 'number' && R.sop <= 1 ? pct(R.sop) : R.sop)) + '</td>' +
         '<td rowspan="' + n + '" class="n mrg">' + (R.amply == null ? '<span class="muted">–</span>' : R.amply.toFixed(0) + '%') + '</td>';
-      if (!R.jcs.length) { body += '<tr>' + storeCell + '<td colspan="13" class="muted">No JC with a target, a sale or a sheet row</td>' + tail + '</tr>'; return; }
+      if (!R.jcs.length) { body += '<tr>' + storeCell + '<td colspan="20" class="muted">No JC with a target, a sale or a sheet row</td>' + tail + '</tr>'; return; }
       R.jcs.forEach(function (s) {
         var t = s.target || {}, ag = s.ag || {}, att = t.mtd ? s.net / t.mtd : null, shT = !t.month && ag.rev_target > 0;
         if (shT) { var dm = E.daysOfMonth(D.meta); t = { month: ag.rev_target, mtd: ag.rev_target * dm.filter(function (d) { return d <= D.meta.data_through; }).length / dm.length }; att = t.mtd ? s.net / t.mtd : null; }
@@ -1324,10 +1333,13 @@
         T.tgt += t.month || 0; T.mtd += t.mtd || 0; T.ach += s.net || 0; T.wt += wt || 0; T.wa += ag.walkin_achieved || 0; T.sch += s.schemes || 0; T.calls += calls || 0; T.vd += ag.visit_done || 0;
         body += '<tr>' + (first ? storeCell : '') +
           '<td><b>' + esc(s.name) + '</b>' + (s.sm ? '<div class="small muted">SM ' + esc(s.sm) + '</div>' : '') + (s.sheetOnly ? '<div class="small muted">only on store sheet</div>' : '') + '</td>' +
+          (function () { var r = SCR[s.store + '|' + s.name]; if (!r || r.pct == null) return '<td class="n"><span class="muted">–</span></td>'; var c = r.pct >= 0.9 ? 'good' : r.pct >= 0.7 ? 'warn' : 'crit'; return '<td class="n" title="' + esc(r.rows.filter(function (m) { return m.earned != null; }).map(function (m) { return m.label + ' ' + n1(m.earned) + '/' + m.weight; }).join(' · ')) + '"><span class="chip ' + c + '">' + pct(r.pct) + '</span><div class="small muted">' + n1(r.earned) + ' of ' + n1(r.available) + ' pts</div></td>'; })() +
           '<td class="n">' + (t.month ? lakh(t.month) + (shT ? '<div class="small muted">store sheet</div>' : '') : '<span class="muted">not set</span>') + '</td><td class="n">' + (t.mtd ? lakh(t.mtd) : '–') + '</td>' +
           '<td class="n"><b>' + lakh(s.net) + '</b><div class="small muted">' + int(s.invoices) + ' bills</div></td><td class="n">' + chipAtt(att) + '</td>' +
+          '<td class="n">' + (t.month ? lakh(Math.max(0, t.month - s.net)) : '–') + '</td>' +
+          '<td class="n">' + (t.bills ? int(Math.round(t.bills)) : '<span class="muted">–</span>') + '</td><td class="n">' + (t.billsMtd ? int(Math.round(t.billsMtd)) : '–') + '</td><td class="n"><b>' + int(s.invoices) + '</b></td><td class="n">' + chipAtt(t.billsMtd ? s.invoices / t.billsMtd : null) + '</td><td class="n">' + (s.invoices ? inr(s.net / s.invoices) : '–') + '</td>' +
           '<td class="n">' + nz(wt) + '</td><td class="n">' + nz(ag.walkin_achieved) + '</td><td class="n">' + int(s.buyers) + '</td>' +
-          '<td class="n">' + int(s.schemes) + '</td>' +
+          '<td class="n">' + int(s.schemes) + '</td><td class="n">' + (s.buyers ? pct((s.repeat || 0) / s.buyers) + '<div class="small muted">' + int(s.repeat || 0) + ' of ' + int(s.buyers) + '</div>' : '–') + '</td>' +
           '<td class="n">' + nz(calls) + '<div class="small muted">' + (s.fj ? 'FreJun MTD' : ag.calls != null ? 'store sheet' : '') + '</div></td>' +
           '<td class="n">' + nz(ag.visit_confirmed) + '</td><td class="n"><b>' + nz(ag.visit_done) + '</b></td><td class="n">' + nz(ag.reviews) + '</td>' +
           (first ? tail : '') + '</tr>';
@@ -1335,17 +1347,10 @@
       });
     });
     var src = J.source === 'live' ? 'live from Drive' : J.source === 'laptop' ? 'daily laptop download (' + esc(J.synced || '') + ')' : J.source === 'snapshot' ? 'last saved copy (Drive file not shared with the dashboard yet)' : 'not available';
-    h += '<div class="grid tiles">' +
-      '<div class="tile"><div class="k">JC revenue target (month)</div><div class="v">' + lakh(T.tgt) + '</div><div class="s">till date ' + lakh(T.mtd) + '</div></div>' +
-      '<div class="tile"><div class="k">Achieved (JC credited)</div><div class="v">' + lakh(T.ach) + '</div><div class="s">' + (T.mtd ? pct(T.ach / T.mtd) + ' of target till date' : '') + '</div></div>' +
-      '<div class="tile"><div class="k">Walk-ins (sheet)</div><div class="v">' + int(T.wa) + '</div><div class="s">JC walk-in target ' + int(T.wt) + '</div></div>' +
-      '<div class="tile"><div class="k">Schemes enrolled</div><div class="v">' + int(T.sch) + '</div><div class="s">POS scheme enrolments by JC</div></div>' +
-      '<div class="tile"><div class="k">Calls · customers from calling</div><div class="v">' + int(T.calls) + ' · ' + int(T.vd) + '</div><div class="s">visit done from calling</div></div>' +
-      '<div class="tile"><div class="k">Activities this month</div><div class="v">' + int(T.actDone) + ' / ' + int(T.act) + '</div><div class="s">completed / planned</div></div>' +
-      '<div class="tile"><div class="k">Product requirements</div><div class="v">' + int(T.req) + '</div><div class="s">last 30 days</div></div></div>';
+    h += viewTiles();
     h += '<div class="card"><h3>JC 360 scorecard <small>store-wise · one row per JC · store columns merged · follows the store filter</small></h3><div class="tw"><table class="jc360"><thead>' +
-      '<tr class="grp"><th class="stick" colspan="2"></th><th colspan="4" class="g1">REVENUE</th><th colspan="3" class="g2">WALK-INS</th><th class="g3">SCHEME</th><th colspan="4" class="g4">CALLING</th><th colspan="5" class="g6">STORE (MERGED)</th></tr>' +
-      '<tr><th>Store</th><th>JC</th><th class="n">Month target</th><th class="n">Target till date</th><th class="n">Achieved</th><th class="n">Ach %</th><th class="n">Month target</th><th class="n">Achieved (sheet, latest week)</th><th class="n">Buyers billed (MTD)</th><th class="n">Achieved</th><th class="n">Calls</th><th class="n">Visit confirmed</th><th class="n">Customers came</th><th class="n">Google reviews</th>' +
+      '<tr class="grp"><th class="stick" colspan="2"></th><th class="g6">SCORE</th><th colspan="5" class="g1">REVENUE</th><th colspan="5" class="g5">ORDERS (BILLS)</th><th colspan="3" class="g2">WALK-INS</th><th colspan="2" class="g3">SCHEME &amp; REPEAT</th><th colspan="4" class="g4">CALLING</th><th colspan="5" class="g6">STORE (MERGED)</th></tr>' +
+      '<tr><th>Store</th><th>JC</th><th class="n">JC score</th><th class="n">Month target</th><th class="n">Target till date</th><th class="n">Achieved</th><th class="n">Ach %</th><th class="n">Remaining</th><th class="n">Bills target (month)</th><th class="n">Bills target till date</th><th class="n">Bills done</th><th class="n">Bills ach %</th><th class="n">AOV</th><th class="n">Month target</th><th class="n">Achieved (sheet, latest week)</th><th class="n">Buyers billed (MTD)</th><th class="n">Schemes</th><th class="n">Repeat buyers</th><th class="n">Calls</th><th class="n">Visit confirmed</th><th class="n">Customers came</th><th class="n">Google reviews</th>' +
       '<th class="n">Scheme target (store sheet)</th><th class="n">Activities</th><th class="n">Product req.</th><th class="n">Store SOP</th><th class="n">Amply</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
       '<div class="small muted" style="margin-top:8px">Revenue target = Google Sheet tab "JC wise target" (day-wise; "till date" = days up to the last data day). Achieved, bills, buyers = POS invoices credited to the JC (sales person on the invoice), GST included, month to date. Schemes = POS scheme enrolments by the JC. Walk-in target = JC sheet footfall (or the store sheet when missing). Walk-ins achieved, visit confirmed, customers came (visit done), Google reviews = the AGENT-WISE CALLING block of each store\'s "New Weekly Format" tab in Reporting Format_Store.xlsx (latest week the store filled; the walk-in log has no JC field). Calls = FreJun calls tagged to the JC when the store login is split per agent, else the store sheet figure. Activities = Activites tab rows dated this month: planned = all rows, completed = Status "Completed". Product req. = Product Requirement tab rows in the 30 days up to the range end (or the whole range when longer). A JC with no row on the JC wise target tab takes the Revenue Target from the store sheet, pro-rated by days for till date. Store SOP = store sheet; Amply = Amply completion average in the range. Workbook: ' + esc(src) + (J.modified ? ' · file saved ' + esc(String(J.modified).slice(0, 16).replace('T', ' ')) : '') + '.</div></div>';
     // activities detail
@@ -1362,7 +1367,6 @@
           '<td>' + day(r.date) + '</td><td>' + esc(r.product) + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.price) + '</td><td class="n">' + esc(r.pcs) + '</td><td>' + esc(r.karat) + '</td><td>' + esc(r.owner) + '</td><td class="small">' + esc(r.remarks) + '</td></tr>';
       });
     });
-    h += jcScoreCard(visibleStores().map(function (x) { return x.id; }));
     h += '<div class="card"><h3>Product requirements by store <small>Product Requirement tab · ' + day(X.reqFrom) + ' to ' + day(X.rg.to) + '</small></h3><div class="tw"><table class="compact jc360"><thead><tr><th>Store</th><th>Date</th><th>Product asked</th><th>Category / detail</th><th>Price range</th><th class="n">Pcs</th><th>Karat</th><th>Owner</th><th>HO remarks</th></tr></thead><tbody>' +
       (rb || '<tr><td colspan="9" class="muted">No requirement rows in this date range</td></tr>') + '</tbody></table></div></div>';
     return h;

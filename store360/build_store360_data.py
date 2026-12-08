@@ -99,6 +99,19 @@ def queries(S, T, H0, gst, evre):
       FROM `{PROJECT}.ds_imputed_reporting.MTO_Orders` s LEFT JOIN ref ON ref.r = s.document_no
       WHERE Channel='Store' AND order_date >= '{MTO_BACKLOG_FROM}' AND IFNULL(RTS_NO, '') = '' AND ref.r IS NULL
       GROUP BY 1,2 HAVING store IS NOT NULL"""
+    # Same backlog, one row per MTO document (owner 2026-12-08: wants document-wise detail per store).
+    q["mto_backlog_docs"] = f"""
+      WITH ref AS (
+        SELECT DISTINCT MTO_doc_no r FROM {SALES} WHERE Fullfillment='Rts' AND MTO_doc_no IS NOT NULL AND MTO_doc_no != ''
+        UNION DISTINCT SELECT document_no FROM `{PROJECT}.ornaverse_erp_administration.mto_order_exclude`)
+      SELECT {STORE_BY_CODE} store, s.document_no doc, CAST(MIN(order_date) AS STRING) d,
+        ANY_VALUE(party_name) customer, ANY_VALUE(COALESCE(NULLIF(mobile1, ''), mobile)) mobile,
+        STRING_AGG(DISTINCT item_name, ', ' LIMIT 5) items, STRING_AGG(DISTINCT full_sku, ', ' LIMIT 5) skus,
+        SUM(pieces) pcs, SUM(gross_amount)/{gst} net,
+        DATE_DIFF(CURRENT_DATE('Asia/Kolkata'), MIN(order_date), DAY) age_days
+      FROM `{PROJECT}.ds_imputed_reporting.MTO_Orders` s LEFT JOIN ref ON ref.r = s.document_no
+      WHERE Channel='Store' AND order_date >= '{MTO_BACKLOG_FROM}' AND IFNULL(RTS_NO, '') = '' AND ref.r IS NULL
+      GROUP BY 1,2 HAVING store IS NOT NULL ORDER BY store, d"""
     # 2. Verified footfall: distinct shopping party (phone) per store per day.
     #    check-in rows of the walk-in log (state IS NULL) UNION buyers (Rts / MTO booking).
     #    Returns, scheme receipts and repairs never create a visit => service-only is excluded.
@@ -929,6 +942,7 @@ def build_payload(month=None, client=None, quiet=False, inventory=None):
         "history": history,
         "mto_backlog": res.get("mto_backlog"),
         "mto_backlog_from": MTO_BACKLOG_FROM,
+        "mto_backlog_docs": res.get("mto_backlog_docs"),
         "inventory": res["inventory"],
         "inventory_meta": inv_meta,
         "jc": res["jc"] or [],
