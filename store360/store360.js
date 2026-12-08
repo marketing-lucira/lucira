@@ -607,7 +607,7 @@
     'Walk-ins': 'Distinct customers (by mobile) per store per day, from walk-in check-ins plus store buyers. Event and activity walk-ins are removed. Source: Lucira_Prod.customer_walkin and ERP sales.',
     'Buyer reviews': 'Google reviews received divided by unique store buyers in the selected dates. Reviews come from ds_imputed_reporting.google_rating_daily_dfs (daily new reviews); buyers are distinct mobiles with a billed RTS invoice. Needs the review feed to be current.',
     'Walk-in conversion': 'Orders divided by walk-ins. Green from 60% (set in inputs).',
-    'MTO pending': 'Made-to-order orders booked at the store since 1 Jul and not billed yet (not billed as an Rts, not in mto_order_exclude), value and count, as of now. Below it: the part booked this month. Source: ERP Sales_overview_table, Fullfillment = MTO.',
+    'MTO pending': 'Made-to-order orders booked at the store since 1 Jul and not billed yet (not billed as an Rts, not in mto_order_exclude), value and count, as of now. Below it: the part booked this month. Source: ds_imputed_reporting.MTO_Orders (full MTO history), minus orders already billed as an Rts and orders in mto_order_exclude.',
     'Live inventory': 'Current stock of the selected stores at cost (Live_inventory item_cost; not-sellable locations and allocated pieces removed) with the piece count. Selling value is on the Inventory tab.',
     'Calls dialled': 'Outgoing FreJun calls from the store logins (and agents tagged to the store). Connected = answered with talk time over 30 seconds. Target = calls per trading day x days gone. Source: frejun_data.frejun_call_log.',
     'Talk time': 'Total talk time of answered FreJun calls in the selected dates (hh:mm:ss).',
@@ -1008,7 +1008,7 @@
       '<li><b>Source owner and refresh frequency</b> for every metric.</li></ul></div>' +
       '<div class="card"><h3>How each number is built</h3><ul class="small">' +
       '<li><b>Billed</b>: Sales_overview_table, store channel, Rts minus Billed Returns, GST included, by transaction date.</li>' +
-      '<li><b>MTO pending</b>: MTO booked in the range, not yet billed as an Rts and not in mto_order_exclude. Not part of revenue or the score.</li>' +
+      '<li><b>MTO pending</b>: every store MTO booked since 1 Jul (not date filtered) that is still not billed: ds_imputed_reporting.MTO_Orders with no RTS_NO, minus orders already billed as an Rts (Sales_overview_table MTO_doc_no) and mto_order_exclude. Not part of revenue or the score.</li>' +
       '<li><b>Orders</b>: distinct Rts invoice numbers (one invoice = one order).</li>' +
       '<li><b>Walk-ins</b>: customer_walkin (Store Walkin, Manual, Enquiry), one per customer per store per day, event notes removed, plus buyers of that day who are not in the log.</li>' +
       '<li><b>Repeat buyers</b>: this month\'s unique buyers with a billed purchase before the month.</li>' +

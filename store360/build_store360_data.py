@@ -88,15 +88,16 @@ def queries(S, T, H0, gst, evre):
       FROM {SALES} s LEFT JOIN ref ON ref.r = s.document_no
       WHERE Channel='Store' AND Fullfillment='MTO' AND Transaction_Date BETWEEN '{S}' AND '{T}'
       GROUP BY 1,2 HAVING store IS NOT NULL"""
-    # MTO backlog: every MTO booked from MTO_BACKLOG_FROM up to today that is still not billed (open), per store and booking month.
+    # MTO backlog (owner 2026-12-08): MTO_Orders (MTO Order Journey table) holds the full MTO history, Sales_overview_table only has MTO rows from 20 Oct.
+    # Pending = booked from MTO_BACKLOG_FROM, no RTS_NO, not already billed as an Rts (Sales_overview MTO_doc_no link) and not in mto_order_exclude.
     q["mto_backlog"] = f"""
       WITH ref AS (
         SELECT DISTINCT MTO_doc_no r FROM {SALES} WHERE Fullfillment='Rts' AND MTO_doc_no IS NOT NULL AND MTO_doc_no != ''
         UNION DISTINCT SELECT document_no FROM `{PROJECT}.ornaverse_erp_administration.mto_order_exclude`)
-      SELECT {STORE_BY_CODE} store, FORMAT_DATE('%Y-%m', Transaction_Date) m,
-        COUNT(DISTINCT s.document_no) docs, SUM(gross_amount)/{gst} net, CAST(MIN(Transaction_Date) AS STRING) oldest
-      FROM {SALES} s LEFT JOIN ref ON ref.r = s.document_no
-      WHERE Channel='Store' AND Fullfillment='MTO' AND Transaction_Date >= '{MTO_BACKLOG_FROM}' AND ref.r IS NULL
+      SELECT {STORE_BY_CODE} store, FORMAT_DATE('%Y-%m', order_date) m,
+        COUNT(DISTINCT s.document_no) docs, SUM(gross_amount)/{gst} net, CAST(MIN(order_date) AS STRING) oldest
+      FROM `{PROJECT}.ds_imputed_reporting.MTO_Orders` s LEFT JOIN ref ON ref.r = s.document_no
+      WHERE Channel='Store' AND order_date >= '{MTO_BACKLOG_FROM}' AND IFNULL(RTS_NO, '') = '' AND ref.r IS NULL
       GROUP BY 1,2 HAVING store IS NOT NULL"""
     # 2. Verified footfall: distinct shopping party (phone) per store per day.
     #    check-in rows of the walk-in log (state IS NULL) UNION buyers (Rts / MTO booking).
