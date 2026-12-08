@@ -56,7 +56,7 @@ SALES = f"`{PROJECT}.ornaverse_erp_administration.Sales_overview_table`"
 PHONE = "RIGHT(REGEXP_REPLACE(COALESCE({c}, ''), r'[^0-9]', ''), 10)"
 
 
-MTO_BACKLOG_FROM = "2026-10-01"
+MTO_BACKLOG_FROM = "2026-07-01"
 
 
 def queries(S, T, H0, gst, evre):
@@ -68,13 +68,14 @@ def queries(S, T, H0, gst, evre):
         SUM(gross_amount)/{gst} net,
         SUM(IF(Fullfillment='Rts', gross_amount, 0))/{gst} rts_net,
         SUM(IF(Fullfillment='Billed Returns', gross_amount, 0))/{gst} ret_net,
-        COUNT(DISTINCT IF(Fullfillment='Rts', document_no, NULL)) invoices,
+        COUNT(DISTINCT IF(Fullfillment='Rts' AND doc_gross > 0, document_no, NULL)) invoices,   -- orders: zero-value invoices (free coins / freebies) are not orders
         COUNT(DISTINCT IF(Fullfillment='Billed Returns', document_no, NULL)) return_docs,
         SUM(IF(Fullfillment='Rts' AND IFNULL(MTO_doc_no, '') != '', gross_amount, 0))/{gst} mto_billed,
         COUNT(DISTINCT IF(Fullfillment='Rts' AND IFNULL(MTO_doc_no, '') != '', document_no, NULL)) mto_billed_docs
-      FROM {SALES}
-      WHERE Channel='Store' AND Fullfillment IN ('Rts','Billed Returns')
-        AND Transaction_Date BETWEEN '{S}' AND '{T}'
+      FROM (SELECT *, SUM(gross_amount) OVER (PARTITION BY company_code, Fullfillment, document_no) doc_gross
+            FROM {SALES}
+            WHERE Channel='Store' AND Fullfillment IN ('Rts','Billed Returns')
+              AND Transaction_Date BETWEEN '{S}' AND '{T}')
       GROUP BY 1,2 HAVING store IS NOT NULL"""
     # MTO booked in the period (NOT revenue). "Open" = not yet billed as an Rts and not in mto_order_exclude.
     q["mto_daily"] = f"""
@@ -198,9 +199,12 @@ def queries(S, T, H0, gst, evre):
         FROM {SALES} WHERE Channel='Store' AND Fullfillment='Rts' AND Transaction_Date BETWEEN '{S}' AND '{T}'
         GROUP BY 1,2),
       i AS (SELECT document_no, ANY_VALUE(sales_person_id) sp FROM `{PROJECT}.ornaverse_erp_administration.invoice` GROUP BY 1),
-      e AS (SELECT employee_id, ANY_VALUE(employee_name) nm FROM `{PROJECT}.ornaverse_erp_administration_1.employee` GROUP BY 1)
-      SELECT s.store, i.sp jc_id, e.nm jc_name, COUNT(*) invoices, SUM(s.net) net, COUNT(DISTINCT s.k) buyers
-      FROM s LEFT JOIN i USING (document_no) LEFT JOIN e ON e.employee_id = i.sp
+      e AS (SELECT employee_id, ANY_VALUE(employee_name) nm FROM `{PROJECT}.ornaverse_erp_administration_1.employee` GROUP BY 1),
+      prior AS (SELECT DISTINCT COALESCE(NULLIF({PHONE.format(c='COALESCE(Cus_mobile, mobile1)')}, ''), CONCAT('P', CAST(party_id AS STRING))) k
+                FROM {SALES} WHERE Fullfillment='Rts' AND Transaction_Date < '{S}')
+      SELECT s.store, i.sp jc_id, e.nm jc_name, COUNTIF(s.net > 0) invoices, SUM(s.net) net, COUNT(DISTINCT s.k) buyers,
+             COUNT(DISTINCT IF(prior.k IS NOT NULL, s.k, NULL)) repeat_buyers
+      FROM s LEFT JOIN i USING (document_no) LEFT JOIN e ON e.employee_id = i.sp LEFT JOIN prior ON prior.k = s.k
       WHERE s.store IS NOT NULL GROUP BY 1,2,3"""
     q["jc_schemes"] = f"""
       SELECT {STORE_BY_CID} store, sales_person_id jc_id, COUNT(DISTINCT scheme_enrollment_id) schemes
@@ -214,12 +218,17 @@ def queries(S, T, H0, gst, evre):
       QUALIFY ROW_NUMBER() OVER (PARTITION BY store_code ORDER BY report_date DESC) = 1"""
     # Buyer review collection: Google reviews per day (store_code is mapped to the store) and the distinct store buyers (Rts) per day.
     q["gbp_reviews"] = f"""
-      SELECT {case_expr("store_code", "codes")} store, CAST(report_date AS STRING) d, SUM(new_reviews) n
-      FROM `{PROJECT}.ds_imputed_reporting.google_rating_daily_dfs`
-      WHERE new_reviews IS NOT NULL AND report_date BETWEEN '{S}' AND '{T}'
-      GROUP BY 1,2 HAVING store IS NOT NULL"""
+      SELECT store, CAST(d AS STRING) d, SUM(n) n FROM (
+        -- google_business_profile_daily holds the running review total per day; new reviews = rise since the previous snapshot,
+        -- booked to the day before the snapshot (same dating as the old google_rating_daily_dfs feed). Drops (deleted reviews) count as 0.
+        SELECT {case_expr("store_code", "codes")} store, DATE_SUB(report_date, INTERVAL 1 DAY) d,
+               GREATEST(review_count - LAG(review_count) OVER (PARTITION BY store_code ORDER BY report_date), 0) n
+        FROM `{PROJECT}.ds_imputed_reporting.google_business_profile_daily`
+        WHERE review_count IS NOT NULL AND report_date BETWEEN DATE_SUB(DATE '{S}', INTERVAL 7 DAY) AND DATE_ADD(DATE '{T}', INTERVAL 1 DAY))
+      WHERE n IS NOT NULL AND d BETWEEN '{S}' AND '{T}' AND store IS NOT NULL
+      GROUP BY 1,2"""
     q["gbp_reviews_asof"] = f"""
-      SELECT CAST(MAX(report_date) AS STRING) d FROM `{PROJECT}.ds_imputed_reporting.google_rating_daily_dfs` WHERE new_reviews IS NOT NULL"""
+      SELECT CAST(DATE_SUB(MAX(report_date), INTERVAL 1 DAY) AS STRING) d FROM `{PROJECT}.ds_imputed_reporting.google_business_profile_daily` WHERE review_count IS NOT NULL"""
     q["buyers_daily"] = f"""
       WITH b AS (
         SELECT {STORE_BY_CODE} store, Transaction_Date d,
@@ -625,6 +634,16 @@ def load_jc_targets(month):
     return out
 
 
+def _jc360_sheet():
+    """Store team workbook (activities, product requirements, agent-wise calling block) - see jc360_sheet.py."""
+    try:
+        import jc360_sheet
+        return jc360_sheet.load()
+    except Exception as e:
+        print("  jc360 workbook: FAILED -", str(e)[:200])
+        return {"weekly": {}, "activities": [], "requirements": [], "source": "none", "error": str(e)[:200]}
+
+
 def load_sheet_targets(month):
     """Day-wise targets per store from the Google Sheet -> {metric: {store: {date: value}}}; AOV kept per day too.
     Returns (plans, error_text)."""
@@ -679,7 +698,12 @@ def load_targets(month):
         k = (r["store_id"], r["month"], r["metric"])
         if k not in best or r["version"] > best[k]["version"]:
             best[k] = r
-    return rows, [r for r in best.values() if r["month"] == month]
+    out = [r for r in best.values() if r["month"] == month]
+    have = {(r["store_id"], r["metric"]) for r in out}
+    for r in best.values():   # month "*" = default for every month that has no row of its own
+        if r["month"] == "*" and (r["store_id"], r["metric"]) not in have:
+            out.append(dict(r, month=month))
+    return rows, out
 
 
 def load_inventory(client):
@@ -808,6 +832,13 @@ def build_payload(month=None, client=None, quiet=False, inventory=None):
     manual = dict(inputs.get("months", {}).get(month, {}), **manual_from_uploads(up_manual))
     if activity_log is not None:                      # the table is the source: completed (not WIP) events per store
         manual["activity_counts"] = {s["id"]: sum(1 for a in activity_log if a["store_id"] == s["id"] and a["is_completed"]) for s in STORES}
+    if activity_log is not None:     # target = events listed for the store in this month (not cancelled); none listed -> the default stays
+        for s_ in STORES:
+            n_ = sum(1 for a in activity_log if a["store_id"] == s_["id"] and str(a.get("status") or "").strip().lower() not in ("cancelled", "canceled", "dropped"))
+            if n_ > 0:
+                targets = [t for t in targets if not (t["store_id"] == s_["id"] and t["metric"] == "activities")]
+                targets.append({"store_id": s_["id"], "month": month, "metric": "activities", "target_value": float(n_), "unit": "activities", "version": 1,
+                                "status": "approved", "note": "Events listed for the store this month in the activity sheet (%d)" % n_})
     amply_raw = amply_raw_rows(month, up_manual)
     amply_daily = amply_daily_from_raw(amply_raw, cfg.get("amply_names", {}))
     for sid_, days_ in manual_from_uploads(up_manual)["amply_daily"].items():
@@ -886,6 +917,7 @@ def build_payload(month=None, client=None, quiet=False, inventory=None):
         "jc": res["jc"] or [],
         "jc_schemes": res["jc_schemes"] or [],
         "jc_targets": load_jc_targets(month),
+        "jc360_sheet": _jc360_sheet(),
         "gbp": res["gbp"] or [],
         "freshness": {r["src"]: r["latest"] for r in res["freshness"] or []},
     }

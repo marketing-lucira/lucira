@@ -1,6 +1,6 @@
 # Store360 Scorecard
 
-Monthly store scorecard for Lucira (10 metrics = 100 points, inventory deduction up to 10). A Flask service serves a static
+Monthly store scorecard for Lucira (11 metrics = 100 points, inventory deduction up to 10). A Flask service serves a static
 single-page dashboard; the data is rebuilt from BigQuery every ~15 minutes and closed months are frozen in `snapshots/`.
 
 **Keep this repo private: it contains store targets, daily revenue targets and closed-month store numbers.**

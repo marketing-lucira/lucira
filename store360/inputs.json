@@ -228,6 +228,7 @@
  "owners": {
   "revenue": "Finance / Store Manager",
   "footfall": "Store Manager",
+  "conversion": "Store Manager",
   "orders": "Store Manager",
   "amply": "Retail Ops",
   "review_rate": "Store Manager / CX",

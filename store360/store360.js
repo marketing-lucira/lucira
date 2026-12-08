@@ -212,7 +212,7 @@
     vs.forEach(function (x) {
       var sc = SC[x.id], b = sc.block, rv = row(sc, 'revenue'), ft = row(sc, 'footfall'), iv = sc.inventory;
       T.target += b.target || 0; T.rts += b.rts; T.ret += b.ret; T.billed += b.billed; T.mtoOpen += b.mtoOpen; T.mtoBooked += b.mtoBooked; T.mtoDocs += b.mtoDocs || 0; T.mtoOpenDocs += b.mtoOpenDocs || 0;
-      T.orders += b.orders; T.walkins += b.walkins; T.ev += b.eventsRemoved; T.inv += iv.stockValue || 0; T.qty += iv.pieces || 0; T.calls += b.calls || 0; T.conn += b.connected || 0; T.talk += b.talk || 0;
+      T.orders += b.orders; T.walkins += b.walkins; T.ev += b.eventsRemoved; T.inv += iv.sellValue || 0; T.qty += iv.pieces || 0; T.calls += b.calls || 0; T.conn += b.connected || 0; T.talk += b.talk || 0;
       var od = row(sc, 'orders'), cl = row(sc, 'calls'); T.oT += od.target || 0; T.oExp += od.expected || 0; T.callT += cl.target || 0;
       if (b.atvTarget && od.expected) { T.atvW += b.atvTarget * od.expected; T.atvWn += od.expected; } else T.atvAll = false;
       T.wT += ft.target || 0; T.wExp += ft.expected || 0; T.expected += rv.expected || 0; T.projRev += rv.projected || 0; T.projWalk += ft.projected || 0;
@@ -234,19 +234,23 @@
       return '<div class="tile ' + (cls || '') + (st === true ? ' ok' : st === false ? ' bad' : '') + '"><div class="k">' + k + ib(k) + '</div><div class="v">' + v + '</div><div class="s">' + sub + '</div>' + lab + '</div>';
     }
     h += '<div class="grid tiles">' +
-      tile('Target (month)', lakh(T.target), vs.length + ' store' + (vs.length > 1 ? 's' : '') + (T.expected ? '<div class="mtd"><b>Target ' + rl + ' ' + lakh(T.expected) + '</b></div>' : ''), 't1') +
+      (T.expected
+        ? tile('Target (' + rl + ')', lakh(T.expected), vs.length + ' store' + (vs.length > 1 ? 's' : '') + '<div class="mtd"><b>' + new Date(D.meta.month_start + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }) + ' month target ' + lakh(T.target) + '</b></div>', 't1')
+        : tile('Target (month)', lakh(T.target), vs.length + ' store' + (vs.length > 1 ? 's' : ''), 't1')) +
       tile('Billed (RTS − returns)', lakh(T.billed), (T.target ? pct(T.billed / T.target) + ' of target' : '') + (T.expected ? ' · ' + paceChip(T.billed / T.expected) : '') + (T.hasPrev ? cmp(T.billed, T.pBilled, lakh) : '') + mtd('Should be ' + rl, T.expected, T.billed, lakh), 't1', T.expected ? T.billed / T.expected >= 1 : undefined) +
       tile('MTD sales achievement', T.expected ? pct(T.billed / T.expected) : '–', 'Target: 100% · ' + rl, 't1', T.expected ? T.billed / T.expected >= 1 : undefined) +
       tile('RTS', lakh(T.rts), 'Delivered and billed' + (T.hasPrev ? cmp(T.rts, T.pRts, lakh) : ''), 't1') +
       tile('Returns', lakh(T.ret), 'Billed returns', 't1') +
-      tile('Orders', int(T.orders), 'Distinct RTS invoices' + (T.hasPrev ? cmp(T.orders, T.pOrders, int) : '') + mtd('Should be ' + rl, T.oExp, T.orders, function (v) { return int(Math.round(v)); }), 't2', T.oExp ? T.orders / T.oExp >= 1 : undefined) +
+      tile('Orders', int(T.orders), 'RTS invoices above ₹0' + (T.hasPrev ? cmp(T.orders, T.pOrders, int) : '') + mtd('Should be ' + rl, T.oExp, T.orders, function (v) { return int(Math.round(v)); }), 't2', T.oExp ? T.orders / T.oExp >= 1 : undefined) +
       tile('AOV', inr(T.orders ? T.billed / T.orders : null), 'Billed ÷ orders' + (T.hasPrev && T.pOrders ? cmp(T.billed / T.orders, T.pBilled / T.pOrders, inr) : '') + (T.atvAll && T.atvWn ? mtd('Target', T.atvW / T.atvWn, T.orders ? T.billed / T.orders : null, inr) : ''), 't2', T.atvAll && T.atvWn && T.orders ? T.billed / T.orders >= T.atvW / T.atvWn : undefined) +
-      tile('Walk-in target', int(T.wT), 'Month target' + mtd('Should be ' + rl, T.wExp, null, function (v) { return int(Math.round(v)); }), 't2') +
+      (T.wExp
+        ? tile('Walk-in target (' + rl + ')', int(Math.round(T.wExp)), vs.length + ' store' + (vs.length > 1 ? 's' : '') + '<div class="mtd"><b>' + new Date(D.meta.month_start + 'T00:00:00Z').toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }) + ' month target ' + int(T.wT) + '</b></div>', 't2')
+        : tile('Walk-in target', int(T.wT), 'Month target', 't2')) +
       tile('Walk-ins', int(T.walkins), int(T.ev) + ' event walk-ins removed' + (T.hasPrev ? cmp(T.walkins, T.pWalk, int) : '') + mtd('Should be ' + rl, T.wExp, T.walkins, function (v) { return int(Math.round(v)); }), 't2', T.wExp ? T.walkins / T.wExp >= 1 : undefined) +
       tile('Buyer reviews', RV ? (RV.customers ? bigChip(RV.reviews / RV.customers, 'good') : '–') : '–', RV ? int(RV.reviews) + ' Google reviews ÷ ' + int(RV.customers) + ' unique customers · ' + rl + (D.gbp_reviews_asof && D.gbp_reviews_asof < rg.to ? '<div class="mtd">Review feed updated till <b>' + day(D.gbp_reviews_asof) + '</b></div>' : '') : 'No review data for these stores', 't2') +
       tile('Walk-in conversion', T.walkins ? bigChip(T.orders / T.walkins, walkCls(T.orders / T.walkins)) : '–', 'Orders ÷ walk-ins · green from 60%<div class="mtd"><b>Target 60%</b>' + (T.walkins ? ' · now <b>' + pct(T.orders / T.walkins) + '</b>' : '') + '</div>', 't2', T.walkins ? T.orders / T.walkins >= wgreen : undefined) +
       tile('MTO pending', MB ? lakh(MB.net) : lakh(T.mtoOpen), MB ? int(MB.docs) + ' orders booked since ' + day(MB.from) + ', not yet billed' + (MB.oldest ? ' · oldest ' + day(MB.oldest) : '') + '<div class="mtd">Booked this month: <b>' + lakh(T.mtoOpen) + '</b> · ' + int(T.mtoOpenDocs) + ' orders</div>' : int(T.mtoOpenDocs) + ' orders booked, not yet billed', 't3') +
-      tile('Live inventory', lakh(T.inv), int(T.qty) + ' pcs · PP Inventory Margin tab', 't4') +
+      tile('Live inventory', lakh(T.inv), int(T.qty) + ' pcs · selling value · PP Inventory Margin tab', 't4') +
       tile('Calls dialled', int(T.calls), int(T.conn) + ' connected (' + (T.calls ? pct(T.conn / T.calls) : '–') + ')' + mtd('Target ' + rl, T.callT, T.calls, int), 't5', T.callT ? T.calls / T.callT >= 1 : undefined) +
       tile('Talk time', fmtTalk(T.talk), 'FreJun, answered calls', 't5') + '</div>';
     return h;
@@ -259,7 +263,7 @@
     var notSet = '<span class="chip neutral">○ Not set</span>';
     var h = '<div class="card"><h3>Store wise <small>click a store for its score and detail · scroll sideways, the Store column stays fixed</small></h3><div class="tw"><table class="compact frozen"><thead>' +
       '<tr class="grp"><th rowspan="2" class="stick">Store</th><th colspan="3" class="g1">Revenue</th><th colspan="3" class="g2">Walk-ins</th><th colspan="2" class="g3">Orders</th><th colspan="3" class="g4">AOV</th><th colspan="2" class="g5">MTO</th><th class="g6">Inventory</th><th class="g6">Amply</th><th class="g2">Google</th><th colspan="3" class="g7">FreJun calls</th></tr>' +
-      '<tr><th class="n">Target</th><th class="n">RTS</th><th class="n">Conv %</th><th class="n">Walk-in target</th><th class="n">Walk-ins</th><th class="n">Ach %</th><th class="n">Order count</th><th class="n">Conv %</th><th class="n">AOV target</th><th class="n">AOV</th><th class="n">Conv %</th><th class="n">MTO pending orders (since Oct)</th><th class="n">MTO pending value (since Oct)</th><th class="n">Live inventory</th><th class="n">Completion %</th><th class="n">Rating</th><th class="n">Calls dialled</th><th class="n">Connected</th><th class="n">Talk time</th></tr></thead><tbody>';
+      '<tr><th class="n">Target</th><th class="n">RTS</th><th class="n">Conv %</th><th class="n">Walk-in target</th><th class="n">Walk-ins</th><th class="n">Ach %</th><th class="n">Order count</th><th class="n">Conv %</th><th class="n">AOV target</th><th class="n">AOV</th><th class="n">Conv %</th><th class="n">MTO pending orders (since 1 Jul)</th><th class="n">MTO pending value (since 1 Jul)</th><th class="n">Live inventory</th><th class="n">Completion %</th><th class="n">Rating</th><th class="n">Calls dialled</th><th class="n">Connected</th><th class="n">Talk time</th></tr></thead><tbody>';
     vs.forEach(function (x) {
       var sc = SC[x.id], b = sc.block, rv = row(sc, 'revenue'), ft = row(sc, 'footfall'), iv = sc.inventory;
       var wAtt = ft.target ? b.walkins / ft.target : null, aAtt = b.atvTarget && b.atv ? b.atv / b.atvTarget : null;
@@ -267,7 +271,7 @@
         td(b.target == null ? notSet : lakh(b.target) + '<div class="small muted">' + (b.targetStatus === 'uploaded' ? 'Excel upload' : 'default') + '</div>', 'n') +
         td('<b>' + lakh(b.billed) + '</b><div class="small muted">RTS ' + lakhShort(b.rts) + ' − returns ' + lakhShort(-b.ret) + '</div>', 'n') +
         td((b.target ? bigChip(b.billed / b.target, rv.pace == null ? 'neutral' : rv.pace >= 1 ? 'good' : rv.pace >= 0.85 ? 'warn' : 'crit') : '–') + projLine(rv.projected, rv.target, lakh), 'n') +
-        td(ft.target == null ? notSet : int(ft.target) + (ft.expected != null ? '<div class="small muted">by now ' + int(ft.expected) + '</div>' : ''), 'n') +
+        td(ft.target == null ? notSet : ft.expected != null ? int(ft.expected) + '<div class="small muted">month target ' + int(ft.target) + '</div>' : int(ft.target), 'n') +
         td('<b>' + int(b.walkins) + '</b><div class="small muted" title="' + int(b.walkinLog) + ' came through the walk-in log; ' + int(b.buyersNotLogged) + ' more bought but were not in the log">' + int(b.walkinLog) + ' in log + ' + int(b.buyersNotLogged) + ' buyers</div>', 'n') +
         td((wAtt == null ? '–' : bigChip(wAtt, walkCls(wAtt))) + projLine(ft.projected, ft.target, int), 'n') +
         td('<b>' + int(b.orders) + '</b>', 'n') +
@@ -276,7 +280,7 @@
         td(b.atv == null ? '–' : '<b>' + inr(b.atv) + '</b>', 'n') +
         td(aAtt == null ? '–' : bigChip(aAtt, aAtt >= 1 ? 'good' : 'crit') + '<div class="cmp ' + (aAtt >= 1 ? 'up' : 'down') + '">' + pct(Math.abs(1 - aAtt)) + (aAtt >= 1 ? ' above' : ' below') + ' target<br>(' + (aAtt >= 1 ? '+' : '−') + inr(Math.abs(b.atv - b.atvTarget)) + ')</div>', 'n') +
         mtoCells(x.id, b) +
-        td('<b>' + lakh(iv.stockValue) + '</b><div class="small muted">' + int(iv.pieces) + ' pcs</div>', 'n') +
+        td('<b>' + lakh(iv.sellValue) + '</b><div class="small muted">' + int(iv.pieces) + ' pcs</div>', 'n') +
         td(amplyCell(b.amply, row(sc, 'amply').target), 'n') +
         googleCells(x) +
         td('<b>' + int(b.calls) + '</b>', 'n') +
@@ -287,7 +291,7 @@
     h += '<tr class="total"><td class="stick">' + (vs.length === D.stores.length ? 'Network' : 'Selected stores') + '</td>' +
       td(lakh(T.target), 'n') + td('<b>' + lakh(T.billed) + '</b><div class="small muted">RTS ' + lakhShort(T.rts) + ' − returns ' + lakhShort(-T.ret) + '</div>', 'n') +
       td((T.target ? bigChip(T.billed / T.target, T.expected ? (T.billed / T.expected >= 1 ? 'good' : T.billed / T.expected >= 0.85 ? 'warn' : 'crit') : 'neutral') : '–') + projLine(T.projRev, T.target, lakh), 'n') +
-      td(int(T.wT), 'n') + td('<b>' + int(T.walkins) + '</b>', 'n') + td((wAttT == null ? '–' : bigChip(wAttT, walkCls(wAttT))) + projLine(T.projWalk, T.wT, int), 'n') +
+      td(T.wExp ? int(Math.round(T.wExp)) + '<div class="small muted">month target ' + int(T.wT) + '</div>' : int(T.wT), 'n') + td('<b>' + int(T.walkins) + '</b>', 'n') + td((wAttT == null ? '–' : bigChip(wAttT, walkCls(wAttT))) + projLine(T.projWalk, T.wT, int), 'n') +
       td('<b>' + int(T.orders) + '</b>', 'n') + td(T.walkins ? bigChip(T.orders / T.walkins, walkCls(T.orders / T.walkins)) : '–', 'n') +
       td('', 'n') + td(tAtv == null ? '–' : '<b>' + inr(tAtv) + '</b>', 'n') + td('', 'n') +
       mtoCells(vs.map(function (x) { return x.id; }), { mtoOpenDocs: T.mtoOpenDocs, mtoOpen: T.mtoOpen }) +
@@ -335,7 +339,7 @@
       items: items(function (sc, b) { var rv = row(sc, 'revenue'); return { v: b.billed, txt: lakh(b.billed), target: b.target, att: b.target ? b.billed / b.target : null, attColor: paceCol(rv.pace), small: b.target ? 'target ' + lakh(b.target) + (rv.projected != null ? ' · ' + (rv.projected >= b.target ? '✔' : '✖') + ' projection ' + lakhShort(rv.projected) : '') : 'no target' }; }) }));
     cards.push(breakCard({ icon: '🚶', title: 'Walk-ins', sub: 'Events removed · green from ' + Math.round(wg * 100) + '%', accent: '#0D4F8B', donut: true, total: int(T.walkins), totalSub: T.wT ? pct(T.walkins / T.wT) + ' of ' + int(T.wT) : '', centerTop: int(T.walkins), centerSub: 'walk-ins',
       items: items(function (sc, b) { var ft = row(sc, 'footfall'), a = ft.target ? b.walkins / ft.target : null; return { v: b.walkins, txt: int(b.walkins), att: a, attColor: a != null && a >= wg ? GREEN : RED, small: ft.target ? 'target ' + int(ft.target) + (ft.projected != null ? ' · ' + (ft.projected >= ft.target ? '✔' : '✖') + ' projection ' + int(ft.projected) : '') : 'no target' }; }) }));
-    cards.push(breakCard({ icon: '🧾', title: 'Orders', sub: 'Distinct RTS invoices', accent: '#8E4A57', donut: true, total: int(T.orders), totalSub: 'invoices', centerTop: int(T.orders), centerSub: 'orders',
+    cards.push(breakCard({ icon: '🧾', title: 'Orders', sub: 'RTS invoices above ₹0', accent: '#8E4A57', donut: true, total: int(T.orders), totalSub: 'invoices', centerTop: int(T.orders), centerSub: 'orders',
       items: items(function (sc, b) { var od = row(sc, 'orders'); return { v: b.orders, txt: int(b.orders), att: od.target ? b.orders / od.target : null, attColor: paceCol(od.pace), small: od.target ? 'target ' + int(od.target) + (od.projected != null ? ' · ' + (od.projected >= od.target ? '✔' : '✖') + ' projection ' + int(od.projected) : '') : '' }; }) }));
     cards.push(breakCard({ icon: '🔁', title: 'Walk-in conversion', sub: 'Orders ÷ walk-ins · green from ' + Math.round(wg * 100) + '%', accent: '#2E9CA6', donut: false, total: T.walkins ? pct(T.orders / T.walkins) : '–', totalSub: 'network',
       items: items(function (sc, b) { return { v: b.conversion || 0, txt: b.conversion == null ? '–' : pct(b.conversion), att: b.conversion, attColor: b.conversion != null && b.conversion >= wg ? GREEN : RED, small: int(b.orders) + ' orders / ' + int(b.walkins) + ' walk-ins' }; }) }));
@@ -343,8 +347,8 @@
       items: items(function (sc, b) { var a = b.atvTarget && b.atv ? b.atv / b.atvTarget : null; return { v: b.atv || 0, txt: inr(b.atv), att: a, attColor: a != null && a >= 1 ? GREEN : RED, small: b.atvTarget ? 'target ' + inr(b.atvTarget) + ' · ' + (a >= 1 ? 'above' : 'below') + ' by ' + pct(Math.abs(1 - a)) : 'no AOV target' }; }) }));
     cards.push(breakCard({ icon: '🛠️', title: 'MTO', sub: 'Booked value · part not yet billed', accent: '#3D405B', donut: true, total: lakh(T.mtoBooked), totalSub: int(T.mtoDocs) + ' orders', centerTop: lakhShort(T.mtoBooked), centerSub: 'booked',
       items: items(function (sc, b) { return { v: b.mtoBooked, txt: lakh(b.mtoBooked), small: int(b.mtoDocs) + ' orders · ' + int(b.mtoOpenDocs) + ' pending (' + lakh(b.mtoOpen) + ')' }; }) }));
-    cards.push(breakCard({ icon: '📦', title: 'Live inventory', sub: 'PP Inventory Margin tab · cost, latest', accent: '#1B7A3E', donut: true, total: lakh(T.inv), totalSub: int(T.qty) + ' pcs', centerTop: lakhShort(T.inv), centerSub: 'stock',
-      items: items(function (sc, b, iv) { return { v: iv.stockValue || 0, txt: lakh(iv.stockValue), small: int(iv.pieces) + ' pcs' }; }) }));
+    cards.push(breakCard({ icon: '📦', title: 'Live inventory', sub: 'PP Inventory Margin tab · selling value, latest', accent: '#1B7A3E', donut: true, total: lakh(T.inv), totalSub: int(T.qty) + ' pcs', centerTop: lakhShort(T.inv), centerSub: 'stock',
+      items: items(function (sc, b, iv) { return { v: iv.sellValue || 0, txt: lakh(iv.sellValue), small: int(iv.pieces) + ' pcs' }; }) }));
     cards.push(breakCard({ icon: '📞', title: 'Calls dialled', sub: 'FreJun · connected = answered over 30 s', accent: '#B76E79', donut: true, total: int(T.calls), totalSub: int(T.conn) + ' connected', centerTop: int(T.calls), centerSub: 'calls',
       items: items(function (sc, b) { return { v: b.calls || 0, txt: int(b.calls), small: int(b.connected) + ' connected' + (b.calls ? ' (' + pct(b.connected / b.calls) + ')' : '') }; }) }));
     cards.push(breakCard({ icon: '⏱️', title: 'Talk time', sub: 'FreJun · all answered calls', accent: '#B76E79', donut: true, total: fmtTalk(T.talk), totalSub: 'HH:MM:SS', centerTop: fmtTalk(T.talk).slice(0, 5), centerSub: 'hh:mm',
@@ -448,7 +452,7 @@
     h += '<div class="two"><div class="card"><h3>Top gaps</h3>' + (sc.gaps.length ? '<ul class="gaps">' + sc.gaps.slice(0, 4).map(function (g) { return '<li>' + gapText(g) + '</li>'; }).join('') + '</ul>' : '<span class="muted">No gap against pace.</span>') + '</div>' +
       '<div class="card"><h3>Waiting on</h3><ul>' + sc.pendingInputs.map(function (q) { return '<li><b>' + esc(q.label) + '</b> (' + q.weight + ' pts): ' + q.why + '</li>'; }).join('') + sc.provisionalReasons.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + (sc.pendingInputs.length + sc.provisionalReasons.length ? '' : '<li class="muted">Nothing pending.</li>') + '</ul></div></div>';
 
-    h += '<div class="card"><h3>10 metrics and weights <small>total 100 points · actual, target, attainment, weight, earned points, source refresh, owner</small></h3><div class="tw"><table><thead><tr><th>Metric</th><th class="n">Weight</th><th class="n">Actual</th><th class="n">Target</th>' + (showCmp ? '<th class="n">' + esc(cmpName()) + '</th>' : '') + '<th>Attainment</th><th class="n">Earned</th><th>Pace</th><th>Source refresh</th><th>Owner</th></tr></thead><tbody>';
+    h += '<div class="card"><h3>11 metrics and weights <small>total 100 points · actual, target, attainment, weight, earned points, source refresh, owner</small></h3><div class="tw"><table><thead><tr><th>Metric</th><th class="n">Weight</th><th class="n">Actual</th><th class="n">Target</th>' + (showCmp ? '<th class="n">' + esc(cmpName()) + '</th>' : '') + '<th>Attainment</th><th class="n">Earned</th><th>Pace</th><th>Source refresh</th><th>Owner</th></tr></thead><tbody>';
     sc.rows.forEach(function (r) {
       var tgt = r.targetText ? r.targetText : r.key === 'calls' ? (r.target == null ? '100 / day' : int(r.target) + ' possible') : r.target == null ? '<span class="chip neutral">○ Not set</span>' : val(r, r.target) + (r.targetStatus === 'proposed' ? ' <span class="muted small">proposed</span>' : '');
       var act = r.actual == null ? '<span class="chip crit">■ ' + (r.srcMsg ? 'Not found' : 'No data') + '</span>' : val(r, r.actual);
@@ -593,17 +597,17 @@
   // ---- (i) info buttons on KPI tiles: what it is, how it is calculated, where the data comes from ----
   var TILE_INFO = {
     'Target (month)': 'Sum of the day-wise revenue targets of the selected stores for the whole month. Source: Google Sheet Store target (day-wise tab). The line below shows the target for the days gone so far.',
-    'Billed (RTS − returns)': 'Net billed sales = delivered and billed (RTS) minus billed returns, store channel, before GST. Source: ERP Sales_overview_table. Should be MTD = day-wise target of the days gone so far; the percentage is billed divided by that.',
+    'Billed (RTS − returns)': 'Net billed sales = delivered and billed (RTS) minus billed returns, store channel, GST included exactly as in the table (gross_amount, by Transaction_Date). Source: ERP Sales_overview_table. Should be MTD = day-wise target of the days gone so far; the percentage is billed divided by that.',
     'MTD sales achievement': 'Billed sales divided by the target of the days gone so far (not the full month). 100% or more means on or ahead of plan.',
-    'RTS': 'Sales delivered and billed at the store (Fullfillment = Rts), before GST. Returns are not deducted here.',
-    'Returns': 'Billed returns (Fullfillment = Billed Returns) in the selected dates. Shown as a negative number and already deducted in Billed.',
+    'RTS': 'Sales delivered and billed at the store (Fullfillment = Rts, Channel = Store), gross_amount GST included, by Transaction_Date. Returns are not deducted here. Source: Sales_overview_table.',
+    'Returns': 'Billed returns (Fullfillment = Billed Returns) in the selected dates. Shown as a negative number and already deducted in Billed. Source: Sales_overview_table, Fullfillment = Billed Returns, Channel = Store, GST included.',
     'Orders': 'Count of distinct RTS invoices (bills). Should be MTD = bills target from the day-wise sheet for the days gone so far.',
     'AOV': 'Average order value = billed sales divided by orders. Target is the day-wise AOV from the Google Sheet (average of the days).',
     'Walk-in target': 'Sum of the day-wise footfall targets for the month from the Google Sheet. The line below is the target for the days gone so far.',
     'Walk-ins': 'Distinct customers (by mobile) per store per day, from walk-in check-ins plus store buyers. Event and activity walk-ins are removed. Source: Lucira_Prod.customer_walkin and ERP sales.',
     'Buyer reviews': 'Google reviews received divided by unique store buyers in the selected dates. Reviews come from ds_imputed_reporting.google_rating_daily_dfs (daily new reviews); buyers are distinct mobiles with a billed RTS invoice. Needs the review feed to be current.',
     'Walk-in conversion': 'Orders divided by walk-ins. Green from 60% (set in inputs).',
-    'MTO pending': 'Made-to-order orders booked at the store since 1 Oct and not billed yet (not billed as an Rts, not in mto_order_exclude), value and count, as of now. Below it: the part booked this month. Source: ERP Sales_overview_table, Fullfillment = MTO.',
+    'MTO pending': 'Made-to-order orders booked at the store since 1 Jul and not billed yet (not billed as an Rts, not in mto_order_exclude), value and count, as of now. Below it: the part booked this month. Source: ERP Sales_overview_table, Fullfillment = MTO.',
     'Live inventory': 'Current stock of the selected stores at cost (Live_inventory item_cost; not-sellable locations and allocated pieces removed) with the piece count. Selling value is on the Inventory tab.',
     'Calls dialled': 'Outgoing FreJun calls from the store logins (and agents tagged to the store). Connected = answered with talk time over 30 seconds. Target = calls per trading day x days gone. Source: frejun_data.frejun_call_log.',
     'Talk time': 'Total talk time of answered FreJun calls in the selected dates (hh:mm:ss).',
@@ -614,6 +618,10 @@
     'Repeat customers': 'Buyers who had already bought at a Lucira store before the selected dates, as a share of all buyers (and of sales).',
     'Diamond carat sold': 'Total diamond weight (carat) sold net of returns in the selected dates. Source: Sales_overview_table diamond_weight. Category split is on the More KPIs tab.',
     'Ageing stock above 180 days': 'Pieces and cost of stock whose document date is older than 180 days, as of the latest build. Source: Live_inventory document_date.',
+    'JC target (month)': 'Sum of the day-wise JC targets of the selected stores for the month. Source: Google Sheet, tab JC wise target. Below: the target for the days gone so far.',
+    'JC billed (credited)': 'Revenue credited to JCs = Rts net on invoices where the JC is the primary seller (Sales_overview_table + invoice + employee). Compared with the JC targets on the sheet.',
+    'JC MTD achievement': 'Credited revenue divided by the JC targets of the days gone so far.',
+    'Average JC score': 'Mean of every JC score % (earned points divided by available points, same metrics and weights as the store scorecard).',
     'Scheme enrolments': 'Active scheme enrolments in the selected dates (cancelled ones removed) and the average scheme value. Source: Pos.scheme_enrollment.'
   };
   function ib(k) { var t = TILE_INFO[k.replace(/<[^>]*>/g, '')]; return t ? '<span class="ib" tabindex="0" role="button" aria-label="How is this calculated" data-k="' + esc(k.replace(/<[^>]*>/g, '')) + '" data-info="' + esc(t) + '">i</span>' : ''; }
@@ -843,6 +851,35 @@
     return h;
   }
 
+
+  // ---------- JC scorecard: final score per JC, + opens the metric detail ----------
+  function jcScoreCard(ids) {
+    var rows = E.jcScorecard(D, ids, SC, function (st, nm) { return callsForJC(st, nm, D.meta.month_start, D.meta.data_through); }), h = '';
+    var tot = { t: 0, tm: 0, a: 0 }; rows.forEach(function (r) { if (r.target) { tot.tm += r.target.mtd; tot.t += r.target.month; } tot.a += r.net; });
+    h += '<div class="grid tiles">' +
+      jtile('JC target (month)', lakh(tot.t), rows.filter(function (r) { return r.target; }).length + ' JCs on the target sheet<div class="mtd"><b>Target till date ' + lakh(tot.tm) + '</b></div>', 't1') +
+      jtile('JC billed (credited)', lakh(tot.a), (tot.t ? pct(tot.a / tot.t) + ' of month target' : '') + (tot.tm ? '<div class="mtd">Should be MTD <b>' + lakh(tot.tm) + '</b> · done ' + lakh(tot.a) + ' = <b>' + pct(tot.a / tot.tm) + '</b></div>' : ''), 't1', tot.tm ? tot.a / tot.tm >= 1 : undefined) +
+      jtile('JC MTD achievement', tot.tm ? pct(tot.a / tot.tm) : '–', 'Credited revenue ÷ target till date', 't1', tot.tm ? tot.a / tot.tm >= 1 : undefined) +
+      jtile('Average JC score', rows.length ? pct(rows.reduce(function (a, r) { return a + (r.pct || 0); }, 0) / rows.length) : '–', 'Earned ÷ available points, mean of ' + rows.length + ' JCs', 't5') + '</div>';
+    h += '<div class="card"><h3>JC scorecard, final score <small>same metrics and weights as the store scorecard · month to date · click + for the detail</small></h3><div class="tw"><table><thead><tr><th></th><th>JC</th><th>Store</th><th>SM</th><th class="n">Revenue credited</th><th class="n">Score earned / available</th><th>Score %</th></tr></thead><tbody>';
+    rows.forEach(function (r, i) {
+      var id = 'jcd' + i, col = r.pct == null ? '' : r.pct >= 0.9 ? 'good' : r.pct >= 0.7 ? 'warn' : 'crit';
+      h += '<tr><td><button class="btn jcx" data-jcx="' + id + '" aria-expanded="false" title="Show the score detail">+</button></td><td><b>' + esc(r.name) + '</b>' + (r.noSales ? ' <span class="muted small">no sale yet</span>' : '') + '</td><td>' + esc(r.storeName) + '</td><td>' + esc(r.sm || '') + '</td><td class="n">' + lakh(r.net) + '</td><td class="n"><b>' + n1(r.earned) + '</b> / ' + n1(r.available) + '</td><td>' + (r.pct == null ? '–' : '<span class="chip ' + col + '">' + pct(r.pct) + '</span>' + meter(r.pct)) + '</td></tr>';
+      h += '<tr id="' + id + '" class="jcdet" style="display:none"><td></td><td colspan="6"><table class="jcinner"><thead><tr><th>Metric</th><th class="n">Weight</th><th>Level</th><th class="n">Target</th><th class="n">Actual</th><th class="n">Points</th><th>Note</th></tr></thead><tbody>';
+      r.rows.forEach(function (m) {
+        var fmt = m.unit === 'inr' ? lakh : m.unit === 'pct' ? function (v) { return n1(v) + '%'; } : m.unit === 'rating' ? function (v) { return Number(v).toFixed(2); } : function (v) { return int(v); };
+        h += '<tr><td>' + esc(m.label) + '</td><td class="n">' + m.weight + '</td><td>' + m.level + '</td><td class="n">' + (m.targetText || (m.target == null ? '<span class="muted">–</span>' : fmt(m.target))) + '</td><td class="n">' + (m.actual == null ? '<span class="muted">–</span>' : fmt(m.actual)) + '</td><td class="n">' + (m.earned == null ? '<span class="muted">' + m.state + '</span>' : '<b>' + n1(m.earned) + '</b>') + '</td><td class="small muted">' + esc(m.note) + '</td></tr>';
+      });
+      h += '<tr class="total"><td>Total</td><td class="n">' + r.available + ' available</td><td></td><td></td><td></td><td class="n"><b>' + n1(r.earned) + '</b></td><td class="small muted">Score % = earned ÷ available. Metrics with no data or no target are left out of the available points.</td></tr></tbody></table></td></tr>';
+    });
+    if (!rows.length) h += '<tr><td colspan="7" class="muted">No JC rows for the selected stores.</td></tr>';
+    return h + '</tbody></table></div></div>';
+  }
+  function jtile(k, v, s, cls, st) {
+    var lab = st === true ? '<div class="stat">Controlled / On Track</div>' : st === false ? '<div class="stat">Critical / Below Target</div>' : '';
+    return '<div class="tile ' + (cls || 't1') + (st === true ? ' ok' : st === false ? ' bad' : '') + '"><div class="k">' + k + ib(k) + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div>' + lab + '</div>';
+  }
+
   // ---------- JC360 ----------
   function viewJC() {
     var j = E.jcView(D, visibleStores().map(function (x) { return x.id; })), h = '';
@@ -860,7 +897,7 @@
     if (!j.sellers.length) h += '<tr><td colspan="16" class="muted">No billed invoices this month.</td></tr>';
     h += '<tr class="total"><td>Reconciliation: credited ' + lakh(j.credited) + ' + unassigned ' + lakh(j.unassigned) + ' + returns ' + lakh(j.returns) + '</td><td colspan="4"></td><td class="n">' + lakh(j.credited + j.unassigned + j.returns) + '</td><td colspan="10">POS net billed ' + lakh(j.posRevenue) + ' ' + (Math.abs(j.reconGap) < 1 ? '<span class="chip good">● ties</span>' : '<span class="chip crit">■ gap ' + lakh(j.reconGap) + '</span>') + '</td></tr></tbody></table></div>' +
       '<div class="small muted" style="margin-top:8px">Generated-visit credit needs a check-in that records the assisting JC and the outreach that caused it; the current walk-in log has neither field, so the column stays empty rather than showing zero. Calls are the FreJun calls tagged with that agent name (month to date); a dash means the shared store login is not tagged per agent, so the calls cannot be split by person. JC revenue targets come from the Google Sheet tab JC wise target (day-wise); the JC is matched to the POS employee name inside the same store. Jayanagar is not on the dashboard yet. Visit targets are not set.</div></div>';
-    return h;
+    return h + jcScoreCard(visibleStores().map(function (x) { return x.id; }));
   }
 
   // ---------- Weekly ----------
@@ -933,16 +970,18 @@
   function viewChecks() {
     var f = D.freshness, thr = D.meta.data_through, h = '';
     var up = D.uploads_at ? String(D.uploads_at).slice(0, 16) : null;
+    var rvLast = null; Object.keys(D.gbp_reviews || {}).forEach(function (s) { Object.keys(D.gbp_reviews[s]).forEach(function (d) { if (!rvLast || d > rvLast) rvLast = d; }); });
     var src = [
-      ['Revenue (RTS, returns, MTO pending), Orders (distinct invoices), Repeat buyers, JC seller', 'ornaverse_erp_administration.Sales_overview_table (+ invoice, employee)', f.pos_sales, 'Live'],
+      ['Revenue (RTS, returns, MTO pending), Orders (distinct RTS invoices with a value above ₹0; free coin / freebie invoices are not orders), Repeat buyers, JC seller', 'ornaverse_erp_administration.Sales_overview_table (+ invoice, employee)', f.pos_sales, 'Live'],
       ['Walk-ins / footfall (events removed)', 'Lucira_Prod.customer_walkin', f.walkin_log, f.walkin_log < thr ? 'Stale' : 'Live'],
       ['Scheme enrolments', 'Pos.scheme_enrollment', f.schemes, 'Live'],
       ['Calling activity', 'frejun_data.frejun_call_log', f.calls, 'Live'],
-      ['Inventory value (cost basis)', 'PP dashboard Inventory Margin tab snapshot (pos-price-api /inventory-full)', f.inventory, 'Live'],
+      ['Live inventory value on the dashboard (selling value)', 'PP dashboard Inventory Margin tab snapshot: selling_amount (pos-price-api /inventory-full)', f.inventory, 'Live'],
+      ['Inventory cost and pieces (Inventory tab cost column, inventory score deduction)', 'ds_imputed_reporting.Live_inventory: item_cost, pieces', f.inventory, 'Live'],
       ['Appointments', 'ds_imputed_reporting.zoho_store_visit_meetings_v', f.appointments, 'Live'],
       ['Targets', 'Owner Excel upload -> ds_imputed_reporting.store360_inputs (else the defaults in the brief)', up, up ? 'Live' : 'Not connected'],
       ['Amply SOP completion', 'Amply day-wise export (Completion Rate): amply_daily.csv + owner upload', Object.keys(D.amply_daily || {}).length ? 'daily' : null, Object.keys(D.amply_daily || {}).length ? 'Live' : 'Not connected'],
-      ['Buyer review collection', 'Source not found. Owner Excel upload', null, 'Not connected'],
+      ['Buyer review collection', 'ds_imputed_reporting.google_business_profile_daily (new reviews = day-on-day rise in review_count, dated to the day before the snapshot) ÷ distinct store buyers in Sales_overview_table (Rts). Owner Excel upload overrides it', rvLast, rvLast ? 'Live' : 'Not connected'],
       ['Store activity log', 'ds_imputed_reporting.store_activity_log (completed events only)', D.activity_log ? 'table' : null, D.activity_log ? 'Live' : 'Not connected'],
       ['Store Google rating', 'ds_imputed_reporting.google_business_profile_daily (latest snapshot: rating and total review count)', (D.gbp || []).length ? D.gbp.map(function (x) { return x.d; }).sort().pop() : null, (D.gbp || []).length ? 'Live' : 'Not connected'],
       ['Store activities', 'Source not found. Owner Excel upload', null, 'Not connected']
@@ -959,11 +998,11 @@
 
     h += '<div class="two"><div class="card"><h3>Open decisions for pilot signoff</h3><ul>' +
       '<li><b>Revenue tax basis</b>: GST included (invoice value as billed). The revenue targets and the six-month sales behind the inventory ceiling are on the same GST-included basis.</li>' +
-      '<li><b>Inventory valuation</b>: PP tab cost incl. 3% GST, compared with GST-included sales. Finance and Inventory to approve, with the repair / reserved exclusions.</li>' +
+      '<li><b>Inventory valuation</b>: the dashboard shows live inventory at selling value (PP tab selling_amount); the score deduction still uses cost (Live_inventory item_cost), compared with GST-included sales. Finance and Inventory to approve, with the repair / reserved exclusions.</li>' +
       '<li><b>Inventory deduction cap</b>: ' + D.config.inventory_deduction_cap + ' points (configurable).</li>' +
       '<li><b>Event walk-ins</b>: removed when the visit note mentions ' + esc(D.config.walkin_event_regex.split('|').join(', ')) + '. Confirm the list.</li>' +
       '<li><b>Buyer-review and repeat-buyer targets</b>: not set, so those 10 points cannot be earned yet.</li>' +
-      '<li><b>Buyer review collection</b>: no source table. Google review counts are not tied to buyers and there is no daily review history yet, so the review-rate score needs the owner Excel.</li>' +
+      '<li><b>Buyer review collection</b>: Google reviews now come from google_business_profile_daily (day-on-day rise in the review count). They are not tied to individual buyers, so the rate is reviews ÷ distinct buyers; the owner Excel still overrides it.</li>' +
       '<li><b>Trading calendars</b>: every calendar day is a trading day until closures are listed.</li>' +
       '<li><b>Kondapur</b> = FKO + KON, <b>Somajiguda</b> = FHY (Aurevia), <b>HSR</b> = no ERP code yet.</li>' +
       '<li><b>Source owner and refresh frequency</b> for every metric.</li></ul></div>' +
@@ -1224,12 +1263,12 @@
     D.stores.forEach(function (x) { names[x.id] = x.name; });
     var a = visibleStores().map(function (x) {
       var sc = SC[x.id], b = sc.block;
-      return { Store: x.name, Status: sc.status, 'Target (₹)': b.target, 'RTS (₹)': Math.round(b.rts), 'Returns (₹)': Math.round(b.ret), 'Billed = RTS - returns (₹)': Math.round(b.billed), 'Billed same days last month (₹)': b.prev ? Math.round(b.prev.rev) : null, 'Projection month end (₹)': Math.round(row(sc, 'revenue').projected || 0), 'Order target': row(sc, 'orders').target, 'ATV (₹)': b.atv == null ? null : Math.round(b.atv), 'ATV target (₹)': b.atvTarget, 'Walk-in target': row(sc, 'footfall').target, 'Walk-in conversion %': b.conversion == null ? null : Math.round(b.conversion * 1000) / 10, 'Inventory value (₹)': Math.round(sc.inventory.stockValue || 0), 'Inventory qty': sc.inventory.pieces, 'Billed vs target %': b.target ? Math.round(b.billed / b.target * 1000) / 10 : null, 'MTO pending since Oct (₹)': Math.round(((E.mtoBacklog(D, [x.id]) || {}).net != null ? E.mtoBacklog(D, [x.id]).net : b.mtoOpen)), 'MTO pending booked this month (₹)': Math.round(b.mtoOpen), 'Orders (invoices)': b.orders, 'Walk-ins (events removed)': b.walkins, 'Event walk-ins removed': b.eventsRemoved, 'Score earned': Math.round(sc.earned * 10) / 10, 'Points available': sc.available, 'Inventory deduction': sc.deduction == null ? 'Pending' : Math.round(sc.deduction * 10) / 10, 'Score so far': Math.round(sc.running * 10) / 10 };
+      return { Store: x.name, Status: sc.status, 'Target (₹)': b.target, 'RTS (₹)': Math.round(b.rts), 'Returns (₹)': Math.round(b.ret), 'Billed = RTS - returns (₹)': Math.round(b.billed), 'Billed same days last month (₹)': b.prev ? Math.round(b.prev.rev) : null, 'Projection month end (₹)': Math.round(row(sc, 'revenue').projected || 0), 'Order target': row(sc, 'orders').target, 'ATV (₹)': b.atv == null ? null : Math.round(b.atv), 'ATV target (₹)': b.atvTarget, 'Walk-in target': row(sc, 'footfall').target, 'Walk-in conversion %': b.conversion == null ? null : Math.round(b.conversion * 1000) / 10, 'Inventory value (₹)': Math.round(sc.inventory.stockValue || 0), 'Inventory qty': sc.inventory.pieces, 'Billed vs target %': b.target ? Math.round(b.billed / b.target * 1000) / 10 : null, 'MTO pending since 1 Jul (₹)': Math.round(((E.mtoBacklog(D, [x.id]) || {}).net != null ? E.mtoBacklog(D, [x.id]).net : b.mtoOpen)), 'MTO pending booked this month (₹)': Math.round(b.mtoOpen), 'Orders (invoices)': b.orders, 'Walk-ins (events removed)': b.walkins, 'Event walk-ins removed': b.eventsRemoved, 'Score earned': Math.round(sc.earned * 10) / 10, 'Points available': sc.available, 'Inventory deduction': sc.deduction == null ? 'Pending' : Math.round(sc.deduction * 10) / 10, 'Score so far': Math.round(sc.running * 10) / 10 };
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(a), 'Scorecard');
     var m = [];
     visibleStores().forEach(function (x) { SC[x.id].rows.forEach(function (r) { m.push({ Store: x.name, Metric: r.label, Weight: r.weight, Actual: r.actual, Target: r.target, 'Attainment %': r.attain == null ? null : Math.round(r.attain * 1000) / 10, 'Earned points': r.available ? Math.round(r.earned * 10) / 10 : 'n/a', Source: r.source, Owner: r.owner, Note: (r.srcMsg || r.note || '') }); }); });
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(m), '10 metrics');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(m), '11 metrics');
     var d = [];
     visibleStores().forEach(function (x) { E.daysOfMonth(D.meta).filter(function (dt) { return dt >= rg.from && dt <= rg.to; }).forEach(function (dt) { var c = (D.daily[x.id] || {})[dt] || {}; d.push({ Store: x.name, Date: dt, 'RTS (₹)': Math.round(c.rts || 0), 'Returns (₹)': Math.round(c.ret || 0), 'Billed (₹)': Math.round(c.rev || 0), 'MTO booked (₹)': Math.round(c.mto || 0), 'MTO pending (₹)': Math.round(c.mtoopen || 0), 'Orders (invoices)': c.inv || 0, 'Walk-ins': c.visits || 0, 'In walk-in log': c.checkins || 0, 'Buyers not in log': c.nochk || 0, 'Events removed': c.evt || 0, Calls: c.calls || 0, Connected: c.conn || 0, Schemes: c.schemes || 0 }); }); });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(d), 'Daily');
@@ -1238,13 +1277,104 @@
     XLSX.writeFile(wb, 'Store360_' + rg.from + '_to_' + rg.to + '.xlsx');
   }
 
+  // ---------- JC 360 tab: per store, one row per JC; store-level facts merged across the store's rows ----------
+  function jc360Data() {
+    var vs = visibleStores(), ids = vs.map(function (x) { return x.id; }), rg = E.clampRange(D, state.from, state.to);
+    var J = D.jc360_sheet || { weekly: {}, activities: [], requirements: [] }, mon = D.meta.month_start.slice(0, 7);
+    var jv = E.jcView(D, ids), out = [], reqFrom = E.addDays(rg.to, -29) < rg.from ? E.addDays(rg.to, -29) : rg.from;
+    function ftok(n) { return String(n || '').trim().toLowerCase().replace(/[^a-z ]/g, '').split(/\s+/)[0]; }
+    vs.forEach(function (st) {
+      var w = (J.weekly || {})[st.id] || { metrics: {}, agents: {} }, used = {};
+      var jcs = jv.sellers.filter(function (s) { return s.store === st.id; });
+      jcs.forEach(function (s) {          // sheet agent block: unique first-name match inside the store
+        var f = ftok(s.sheetName || s.name), hit = Object.keys(w.agents || {}).filter(function (a) { return !used[a] && ftok(a) === f; });
+        if (hit.length === 1) { used[hit[0]] = 1; s.ag = w.agents[hit[0]]; s.agName = hit[0]; }
+        s.fj = callsForJC(st.id, s.name, D.meta.month_start, D.meta.data_through);
+      });
+      Object.keys(w.agents || {}).forEach(function (a) { if (!used[a]) jcs.push({ store: st.id, name: a, sm: '', net: 0, invoices: 0, buyers: 0, schemes: 0, ag: w.agents[a], agName: a, sheetOnly: true }); });
+      var acts = (J.activities || []).filter(function (a) { return a.store === st.id && a.date && a.date.slice(0, 7) === mon; });
+      var reqs = (J.requirements || []).filter(function (r) { return r.store === st.id && r.date && r.date >= reqFrom && r.date <= rg.to; });
+      var am = E.amplyRange ? E.amplyRange(D, st.id, rg) : null, m = w.metrics || {};
+      out.push({ st: st, jcs: jcs, w: w, acts: acts, actDone: acts.filter(function (a) { return a.done; }).length, reqs: reqs,
+        sop: m['Store SOP'] ? m['Store SOP'].last : null, amply: am ? am.avg : null,
+        schT: m['Scheme'] ? m['Scheme'].target : null, callT: m['Calls Made'] ? m['Calls Made'].target : null });
+    });
+    return { rows: out, rg: rg, J: J, mon: mon, reqFrom: reqFrom };
+  }
+  function viewJC360() {
+    var X = jc360Data(), J = X.J, h = '', T = { tgt: 0, mtd: 0, ach: 0, wt: 0, wa: 0, sch: 0, calls: 0, vd: 0, act: 0, actDone: 0, req: 0 };
+    function chipAtt(a) { return a == null ? '<span class="muted">–</span>' : bigChip(a, a >= 1 ? 'good' : a >= 0.8 ? 'warn' : 'crit'); }
+    function nz(v) { return v == null || v === '' ? '<span class="muted">–</span>' : typeof v === 'number' ? int(v) : esc(v); }
+    var body = '';
+    X.rows.forEach(function (R) {
+      var n = Math.max(1, R.jcs.length), first = true;
+      T.act += R.acts.length; T.actDone += R.actDone; T.req += R.reqs.length;
+      var schAch = 0; R.jcs.forEach(function (s) { schAch += s.schemes || 0; });
+      var storeCell = '<td rowspan="' + n + '" class="mrg"><b>' + esc(R.st.name) + '</b><div class="small muted">' + R.jcs.length + ' JCs</div></td>';
+      var tail = '<td rowspan="' + n + '" class="n mrg">' + (R.schT == null ? '<span class="muted">not set</span>' : int(R.schT)) + '<div class="small muted">achieved ' + int(schAch) + '</div></td>' +
+        '<td rowspan="' + n + '" class="n mrg"><b>' + int(R.actDone) + ' / ' + int(R.acts.length) + '</b><div class="small muted">completed / planned</div>' + (R.acts.length ? meter(R.actDone / R.acts.length) : '') + '</td>' +
+        '<td rowspan="' + n + '" class="n mrg"><b>' + int(R.reqs.length) + '</b><div class="small muted">products asked</div></td>' +
+        '<td rowspan="' + n + '" class="n mrg">' + (R.sop == null ? '<span class="muted">–</span>' : esc(typeof R.sop === 'number' && R.sop <= 1 ? pct(R.sop) : R.sop)) + '</td>' +
+        '<td rowspan="' + n + '" class="n mrg">' + (R.amply == null ? '<span class="muted">–</span>' : R.amply.toFixed(0) + '%') + '</td>';
+      if (!R.jcs.length) { body += '<tr>' + storeCell + '<td colspan="13" class="muted">No JC with a target, a sale or a sheet row</td>' + tail + '</tr>'; return; }
+      R.jcs.forEach(function (s) {
+        var t = s.target || {}, ag = s.ag || {}, att = t.mtd ? s.net / t.mtd : null, shT = !t.month && ag.rev_target > 0;
+        if (shT) { var dm = E.daysOfMonth(D.meta); t = { month: ag.rev_target, mtd: ag.rev_target * dm.filter(function (d) { return d <= D.meta.data_through; }).length / dm.length }; att = t.mtd ? s.net / t.mtd : null; }
+        var calls = s.fj ? s.fj.calls : ag.calls, wt = t.foot || ag.walkin_target;
+        T.tgt += t.month || 0; T.mtd += t.mtd || 0; T.ach += s.net || 0; T.wt += wt || 0; T.wa += ag.walkin_achieved || 0; T.sch += s.schemes || 0; T.calls += calls || 0; T.vd += ag.visit_done || 0;
+        body += '<tr>' + (first ? storeCell : '') +
+          '<td><b>' + esc(s.name) + '</b>' + (s.sm ? '<div class="small muted">SM ' + esc(s.sm) + '</div>' : '') + (s.sheetOnly ? '<div class="small muted">only on store sheet</div>' : '') + '</td>' +
+          '<td class="n">' + (t.month ? lakh(t.month) + (shT ? '<div class="small muted">store sheet</div>' : '') : '<span class="muted">not set</span>') + '</td><td class="n">' + (t.mtd ? lakh(t.mtd) : '–') + '</td>' +
+          '<td class="n"><b>' + lakh(s.net) + '</b><div class="small muted">' + int(s.invoices) + ' bills</div></td><td class="n">' + chipAtt(att) + '</td>' +
+          '<td class="n">' + nz(wt) + '</td><td class="n">' + nz(ag.walkin_achieved) + '</td><td class="n">' + int(s.buyers) + '</td>' +
+          '<td class="n">' + int(s.schemes) + '</td>' +
+          '<td class="n">' + nz(calls) + '<div class="small muted">' + (s.fj ? 'FreJun MTD' : ag.calls != null ? 'store sheet' : '') + '</div></td>' +
+          '<td class="n">' + nz(ag.visit_confirmed) + '</td><td class="n"><b>' + nz(ag.visit_done) + '</b></td><td class="n">' + nz(ag.reviews) + '</td>' +
+          (first ? tail : '') + '</tr>';
+        first = false;
+      });
+    });
+    var src = J.source === 'live' ? 'live from Drive' : J.source === 'laptop' ? 'daily laptop download (' + esc(J.synced || '') + ')' : J.source === 'snapshot' ? 'last saved copy (Drive file not shared with the dashboard yet)' : 'not available';
+    h += '<div class="grid tiles">' +
+      '<div class="tile"><div class="k">JC revenue target (month)</div><div class="v">' + lakh(T.tgt) + '</div><div class="s">till date ' + lakh(T.mtd) + '</div></div>' +
+      '<div class="tile"><div class="k">Achieved (JC credited)</div><div class="v">' + lakh(T.ach) + '</div><div class="s">' + (T.mtd ? pct(T.ach / T.mtd) + ' of target till date' : '') + '</div></div>' +
+      '<div class="tile"><div class="k">Walk-ins (sheet)</div><div class="v">' + int(T.wa) + '</div><div class="s">JC walk-in target ' + int(T.wt) + '</div></div>' +
+      '<div class="tile"><div class="k">Schemes enrolled</div><div class="v">' + int(T.sch) + '</div><div class="s">POS scheme enrolments by JC</div></div>' +
+      '<div class="tile"><div class="k">Calls · customers from calling</div><div class="v">' + int(T.calls) + ' · ' + int(T.vd) + '</div><div class="s">visit done from calling</div></div>' +
+      '<div class="tile"><div class="k">Activities this month</div><div class="v">' + int(T.actDone) + ' / ' + int(T.act) + '</div><div class="s">completed / planned</div></div>' +
+      '<div class="tile"><div class="k">Product requirements</div><div class="v">' + int(T.req) + '</div><div class="s">last 30 days</div></div></div>';
+    h += '<div class="card"><h3>JC 360 scorecard <small>store-wise · one row per JC · store columns merged · follows the store filter</small></h3><div class="tw"><table class="jc360"><thead>' +
+      '<tr class="grp"><th class="stick" colspan="2"></th><th colspan="4" class="g1">REVENUE</th><th colspan="3" class="g2">WALK-INS</th><th class="g3">SCHEME</th><th colspan="4" class="g4">CALLING</th><th colspan="5" class="g6">STORE (MERGED)</th></tr>' +
+      '<tr><th>Store</th><th>JC</th><th class="n">Month target</th><th class="n">Target till date</th><th class="n">Achieved</th><th class="n">Ach %</th><th class="n">Month target</th><th class="n">Achieved (sheet, latest week)</th><th class="n">Buyers billed (MTD)</th><th class="n">Achieved</th><th class="n">Calls</th><th class="n">Visit confirmed</th><th class="n">Customers came</th><th class="n">Google reviews</th>' +
+      '<th class="n">Scheme target (store sheet)</th><th class="n">Activities</th><th class="n">Product req.</th><th class="n">Store SOP</th><th class="n">Amply</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+      '<div class="small muted" style="margin-top:8px">Revenue target = Google Sheet tab "JC wise target" (day-wise; "till date" = days up to the last data day). Achieved, bills, buyers = POS invoices credited to the JC (sales person on the invoice), GST included, month to date. Schemes = POS scheme enrolments by the JC. Walk-in target = JC sheet footfall (or the store sheet when missing). Walk-ins achieved, visit confirmed, customers came (visit done), Google reviews = the AGENT-WISE CALLING block of each store\'s "New Weekly Format" tab in Reporting Format_Store.xlsx (latest week the store filled; the walk-in log has no JC field). Calls = FreJun calls tagged to the JC when the store login is split per agent, else the store sheet figure. Activities = Activites tab rows dated this month: planned = all rows, completed = Status "Completed". Product req. = Product Requirement tab rows in the 30 days up to the range end (or the whole range when longer). A JC with no row on the JC wise target tab takes the Revenue Target from the store sheet, pro-rated by days for till date. Store SOP = store sheet; Amply = Amply completion average in the range. Workbook: ' + esc(src) + (J.modified ? ' · file saved ' + esc(String(J.modified).slice(0, 16).replace('T', ' ')) : '') + '.</div></div>';
+    // activities detail
+    var acts = []; X.rows.forEach(function (R) { R.acts.forEach(function (a) { acts.push([R.st.name, a]); }); });
+    h += '<div class="card"><h3>Activities this month <small>Activites tab · ' + acts.length + ' rows</small></h3><div class="tw"><table class="compact"><thead><tr><th>Store</th><th>Date</th><th>Activity</th><th>Organiser</th><th>Type</th><th class="n">Footfall</th><th class="n">Cost</th><th>Status</th></tr></thead><tbody>' +
+      (acts.length ? acts.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : String(a[1].date) < String(b[1].date) ? -1 : 1; }).map(function (x) { var a = x[1];
+        return '<tr><td>' + esc(x[0]) + '</td><td>' + day(a.date) + '</td><td>' + esc(a.name) + '</td><td>' + esc(a.organizer) + '</td><td>' + esc(a.type) + '</td><td class="n">' + nz(a.footfall) + '</td><td class="n">' + (a.cost ? '₹' + int(a.cost) : '–') + '</td><td><span class="chip ' + (a.done ? 'good' : 'warn') + '">' + esc(a.status || a.plan || '–') + '</span></td></tr>'; }).join('')
+        : '<tr><td colspan="8" class="muted">No activity rows this month</td></tr>') + '</tbody></table></div></div>';
+    // product requirements, store merged
+    var rb = '';
+    X.rows.forEach(function (R) {
+      R.reqs.sort(function (a, b) { return a.date < b.date ? 1 : -1; }).forEach(function (r, i) {
+        rb += '<tr>' + (i === 0 ? '<td rowspan="' + R.reqs.length + '" class="mrg"><b>' + esc(R.st.name) + '</b><div class="small muted">' + R.reqs.length + ' requests</div></td>' : '') +
+          '<td>' + day(r.date) + '</td><td>' + esc(r.product) + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.price) + '</td><td class="n">' + esc(r.pcs) + '</td><td>' + esc(r.karat) + '</td><td>' + esc(r.owner) + '</td><td class="small">' + esc(r.remarks) + '</td></tr>';
+      });
+    });
+    h += '<div class="card"><h3>Product requirements by store <small>Product Requirement tab · ' + day(X.reqFrom) + ' to ' + day(X.rg.to) + '</small></h3><div class="tw"><table class="compact jc360"><thead><tr><th>Store</th><th>Date</th><th>Product asked</th><th>Category / detail</th><th>Price range</th><th class="n">Pcs</th><th>Karat</th><th>Owner</th><th>HO remarks</th></tr></thead><tbody>' +
+      (rb || '<tr><td colspan="9" class="muted">No requirement rows in this date range</td></tr>') + '</tbody></table></div></div>';
+    return h;
+  }
+
   // ---------- render + events ----------
-  var TABS = [['dash', '📊 Dashboard'], ['score', '🏅 Score'], ['inventory', '📦 Inventory'], ['kpis', '🧭 More KPIs'], ['weekly', '📈 Weekly & projection'], ['daily', '📅 Daily'], ['checks', '✅ Data & checks'], ['insights', '💡 Key insights']];
+  var TABS = [['dash', '📊 Dashboard'], ['score', '🏅 Score'], ['inventory', '📦 Inventory'], ['kpis', '🧭 More KPIs'], ['jc360', '👥 JC 360'], ['weekly', '📈 Weekly & projection'], ['daily', '📅 Daily'], ['checks', '✅ Data & checks'], ['insights', '💡 Key insights']];
   var TAB_HTML = {
     dash: function () { return viewTiles() + viewStoreTable() + viewBreakup() + viewTrend() + '<h2 class="subh">Calling · ' + (state.sel.length ? visibleStores().map(function (x) { return esc(x.name); }).join(', ') : 'All stores') + '</h2>' + viewCalling() + '<h2 class="subh">JC360 · ' + (state.sel.length ? visibleStores().map(function (x) { return esc(x.name); }).join(', ') : 'All stores') + '</h2>' + viewJC(); },
     score: viewScore,
     inventory: function () { return storePills() + viewInventory(); },
     kpis: viewKpis,
+    jc360: viewJC360,
     weekly: viewWeekly,
     daily: function () { return storePills() + viewAmplyDaily() + viewActivities() + viewDaily(); },
     checks: viewChecks,
@@ -1279,7 +1409,8 @@
     window.addEventListener('scroll', hide, true);
   })();
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest('[data-tab],[data-tabgo],[data-store],[data-open],[data-inv],[data-scope],[data-preset],[data-sel],[data-cm],#aAdd,#aExport,#xlsxBtn,#tplTarget,#tplManual,#saveUpload,#amplyExport,#activityExport,#revDayExport,#loadTopC,#loadTopS'); if (!t) return;
+    var t = ev.target.closest('[data-tab],[data-tabgo],[data-store],[data-open],[data-inv],[data-jcx],[data-scope],[data-preset],[data-sel],[data-cm],#aAdd,#aExport,#xlsxBtn,#tplTarget,#tplManual,#saveUpload,#amplyExport,#activityExport,#revDayExport,#loadTopC,#loadTopS'); if (!t) return;
+    if (t.dataset.jcx) { var jr = document.getElementById(t.dataset.jcx), op = jr.style.display === 'none'; jr.style.display = op ? '' : 'none'; t.textContent = op ? '−' : '+'; t.setAttribute('aria-expanded', op); return; }
     if (t.dataset.tab) { state.tab = t.dataset.tab; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.tabgo) { ev.preventDefault(); state.tab = t.dataset.tabgo; render(); window.scrollTo(0, 0); return; }
     if (t.dataset.store) state.store = t.dataset.store;

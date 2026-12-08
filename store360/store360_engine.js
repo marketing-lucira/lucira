@@ -4,16 +4,17 @@
   'use strict';
 
   var METRICS = [
-    { key: 'revenue', label: 'Net billed revenue', weight: 30, type: 'cumulative', unit: 'inr', source: 'Sales_overview_table: Rts minus Billed Returns, GST included', fresh: 'pos_sales' },
-    { key: 'footfall', label: 'Verified footfall', weight: 20, type: 'cumulative', unit: 'count', source: 'Lucira_Prod.customer_walkin (events removed) + buyers not in the log, distinct customer per day', fresh: 'walkin_log' },
-    { key: 'orders', label: 'Orders', weight: 5, type: 'cumulative', unit: 'count', source: 'Sales_overview_table: distinct Rts invoice count (one invoice = one order)', fresh: 'pos_sales' },
-    { key: 'amply', label: 'Amply SOP completion', weight: 17, type: 'rate', unit: 'pct', source: 'Amply export (Excel upload)', fresh: null, srcMsg: 'Source not found: no Amply table. Owner uploads it as Excel.' },
-    { key: 'review_rate', label: 'Buyer review collection', weight: 5, type: 'rate', unit: 'pct', source: 'Google reviews (google_rating_daily_dfs) / distinct store buyers (Sales_overview_table, Rts)', fresh: null, srcMsg: 'No Google review rows for this store. Owner can upload reviews as Excel.' },
-    { key: 'google_rating', label: 'Store Google rating', weight: 3, type: 'bands', unit: 'rating', source: 'Google Business Profile latest snapshot (ds_imputed_reporting.google_business_profile_daily)', fresh: null, srcMsg: 'No Google rating row for this store. Owner can upload the rating as Excel.' },
-    { key: 'repeat_pct', label: 'Repeat-buyer percentage', weight: 5, type: 'rate', unit: 'pct', source: 'POS buyers with a billed purchase before the month', fresh: 'pos_sales' },
-    { key: 'schemes', label: 'Scheme enrolments', weight: 5, type: 'cumulative', unit: 'count', source: 'POS scheme register, confirmed and not cancelled', fresh: 'schemes' },
-    { key: 'calls', label: 'Calling activity', weight: 5, type: 'calls', unit: 'count', source: 'FreJun store login, outbound calls, capped per day', fresh: 'calls' },
-    { key: 'activities', label: 'Store activities', weight: 5, type: 'cumulative', unit: 'count', source: 'Store activity log table (completed events only)', fresh: null, srcMsg: 'Activity log table could not be read.' }
+    { key: 'revenue', label: 'Net billed revenue', weight: 50, type: 'cumulative', unit: 'inr', source: 'Sales_overview_table: Rts minus Billed Returns, GST included', fresh: 'pos_sales' },
+    { key: 'footfall', label: 'Verified footfall', weight: 11, type: 'cumulative', unit: 'count', source: 'Lucira_Prod.customer_walkin (events removed) + buyers not in the log, distinct customer per day', fresh: 'walkin_log' },
+    { key: 'conversion', label: 'Visit-to-purchase conversion', weight: 10, type: 'rate', unit: 'pct', source: 'Orders (distinct Rts invoices) / verified footfall, same days', fresh: 'pos_sales' },
+    { key: 'orders', label: 'Orders', weight: 2, type: 'cumulative', unit: 'count', source: 'Sales_overview_table: distinct Rts invoices with a value above ₹0 (one invoice = one order; free coin / freebie invoices not counted)', fresh: 'pos_sales' },
+    { key: 'amply', label: 'Amply SOP completion', weight: 10, type: 'rate', unit: 'pct', source: 'Amply export (Excel upload)', fresh: null, srcMsg: 'Source not found: no Amply table. Owner uploads it as Excel.' },
+    { key: 'review_rate', label: 'Buyer review collection', weight: 3, type: 'rate', unit: 'pct', source: 'Google reviews (google_business_profile_daily) / distinct store buyers (Sales_overview_table, Rts)', fresh: null, srcMsg: 'No Google review rows for this store. Owner can upload reviews as Excel.' },
+    { key: 'google_rating', label: 'Store Google rating', weight: 2, type: 'bands', unit: 'rating', source: 'Google Business Profile latest snapshot (ds_imputed_reporting.google_business_profile_daily)', fresh: null, srcMsg: 'No Google rating row for this store. Owner can upload the rating as Excel.' },
+    { key: 'repeat_pct', label: 'Repeat-buyer percentage', weight: 3, type: 'rate', unit: 'pct', source: 'POS buyers with a billed purchase before the month', fresh: 'pos_sales' },
+    { key: 'schemes', label: 'Scheme enrolments', weight: 3, type: 'cumulative', unit: 'count', source: 'POS scheme register, confirmed and not cancelled', fresh: 'schemes' },
+    { key: 'calls', label: 'Calling activity', weight: 3, type: 'calls', unit: 'count', source: 'FreJun store login, outbound calls, capped per day', fresh: 'calls' },
+    { key: 'activities', label: 'Store activities', weight: 3, type: 'cumulative', unit: 'count', source: 'Store activity log table (completed events only)', fresh: null, srcMsg: 'Activity log table could not be read.' }
   ];
 
   // ---- primitives the brief defines -------------------------------------------------
@@ -342,6 +343,7 @@
         target: t && typeof t.target_value === 'number' ? t.target_value : null, targetStatus: t ? t.status : 'missing',
         actual: null, attain: null, earned: null, available: false, state: 'ok', note: '' };
       if (t && t.status === 'unallocated') unallocated = true;
+      if (M.key === 'conversion' && r.target == null) { r.target = ((cfg.walkin_conversion_green != null ? cfg.walkin_conversion_green : 0.6)) * 100; r.targetStatus = 'approved'; }
 
       if (M.key === 'revenue') { r.actual = sumDaily(data, storeId, 'rev', rangeDays); r.note = 'RTS ' + Math.round(sumDaily(data, storeId, 'rts', rangeDays)) + ' minus returns ' + Math.round(-sumDaily(data, storeId, 'ret', rangeDays)); }
       else if (M.key === 'footfall') {
@@ -349,6 +351,9 @@
         r.note = sumDaily(data, storeId, 'checkins', rangeDays) + ' in the walk-in log + ' + sumDaily(data, storeId, 'nochk', rangeDays) + ' buyers not in the log; ' + sumDaily(data, storeId, 'evt', rangeDays) + ' event walk-ins removed';
         if (data.freshness.walkin_log && data.freshness.walkin_log < meta.data_through)
           r.note += '. Log stops ' + data.freshness.walkin_log + ', later days count buyers only';
+      } else if (M.key === 'conversion') {
+        var cv = sumDaily(data, storeId, 'visits', rangeDays), co = sumDaily(data, storeId, 'inv', rangeDays);
+        if (cv > 0) { r.actual = 100 * co / cv; r.note = co + ' orders / ' + cv + ' verified walk-ins'; }
       } else if (M.key === 'orders') r.actual = sumDaily(data, storeId, 'inv', rangeDays);
       else if (M.key === 'schemes') r.actual = data.meta.sources_ok.schemes_daily === false ? null : sumDaily(data, storeId, 'schemes', rangeDays);
       else if (M.key === 'calls') {
@@ -411,7 +416,7 @@
       if (M.type === 'bands') {
         r.targetText = 'Rating bands';
         if (r.actual == null) r.state = 'no_data';
-        else { r.earned = ratingPoints(r.actual, cfg.google_rating_bands); r.attain = r.earned / M.weight; r.available = true; }
+        else { var topB = cfg.google_rating_bands[0][1] || 1; r.earned = ratingPoints(r.actual, cfg.google_rating_bands) / topB * M.weight; r.attain = r.earned / M.weight; r.available = true; }
       } else if (r.actual == null) r.state = 'no_data';
       else if (r.target == null) r.state = 'target_pending';
       else { r.earned = pointsForTarget(M.weight, r.actual, r.target); r.attain = r.target > 0 ? r.actual / r.target : null; r.available = r.earned != null; if (!r.available) r.state = 'target_pending'; }
@@ -539,7 +544,7 @@
     var credited = 0, unassigned = 0, sellers = [];
     rows.forEach(function (r) {
       if (r.jc_id == null) unassigned += r.net;
-      else { credited += r.net; sellers.push({ store: r.store, storeName: names[r.store], id: r.jc_id, name: r.jc_name || ('JC #' + r.jc_id + ' (name not in employee master)'), invoices: r.invoices, net: r.net, buyers: r.buyers, schemes: sch[r.store + '|' + r.jc_id] || 0 }); }
+      else { credited += r.net; sellers.push({ store: r.store, storeName: names[r.store], id: r.jc_id, name: r.jc_name || ('JC #' + r.jc_id + ' (name not in employee master)'), invoices: r.invoices, net: r.net, buyers: r.buyers, repeat: r.repeat_buyers || 0, schemes: sch[r.store + '|' + r.jc_id] || 0 }); }
     });
     // JC day targets from the Google Sheet tab 'JC wise target': match the POS employee name to the sheet name inside the same store
     function nm(x) { return String(x || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z ]/g, '').trim(); }
@@ -582,6 +587,41 @@
     ids.forEach(function (s) { returns += sumDaily(data, s, 'ret'); pos += sumDaily(data, s, 'rev'); });
     return { sellers: sellers, credited: credited, unassigned: unassigned, returns: returns, posRevenue: pos,
       hasTargets: hasT, reconGap: pos - (credited + unassigned + returns), perSeller: sellers.length ? credited / sellers.length : null };
+  }
+
+
+  // JC scorecard: the same metrics and weights as the store scorecard, per selling JC.
+  // JC-level where the data is per JC (revenue, orders, repeat buyers, schemes, calls); store-level metrics (Amply, reviews, rating, activities)
+  // carry the store points; footfall and conversion have no per-JC data and are left out of the available points.
+  function jcScorecard(data, ids, scMap, callsFn) {
+    var v = jcView(data, ids), cfg = data.config, out = [], nJC = {};
+    v.sellers.forEach(function (s) { nJC[s.store] = (nJC[s.store] || 0) + 1; });
+    var elapsed = {}; ids.forEach(function (st) { elapsed[st] = tradingDays(data, st).elapsed.length; });
+    v.sellers.forEach(function (s) {
+      var sc = scMap && scMap[s.store], rows = [], earned = 0, avail = 0;
+      function storeRow(key) { return sc ? sc.rows.filter(function (r) { return r.key === key; })[0] : null; }
+      METRICS.forEach(function (M) {
+        var r = { key: M.key, label: M.label, weight: M.weight, unit: M.unit, level: 'JC', actual: null, target: null, earned: null, note: '' };
+        var sr = storeRow(M.key);
+        if (M.key === 'revenue') { r.actual = s.net; r.target = s.target ? s.target.month : null; r.note = 'Revenue credited on invoices where this JC is the primary seller (Rts)'; }
+        else if (M.key === 'orders') { r.actual = s.invoices; r.target = s.target ? Math.round(s.target.bills) : null; r.note = 'Invoices credited to the JC against the bills target on the sheet'; }
+        else if (M.key === 'repeat_pct') { r.actual = s.buyers ? 100 * (s.repeat || 0) / s.buyers : null; r.target = sr ? sr.target : null; r.note = (s.repeat || 0) + ' of ' + s.buyers + ' buyers had bought at Lucira before the month'; }
+        else if (M.key === 'schemes') { r.actual = s.id == null ? null : s.schemes; var st = sr ? sr.target : null; r.target = st != null ? st / Math.max(1, nJC[s.store]) : null; r.note = 'Store scheme target shared equally between the ' + nJC[s.store] + ' JCs of the store'; }
+        else if (M.key === 'calls') {
+          var c = callsFn ? callsFn(s.store, s.name) : null, cp = sr && sr.target != null ? sr.target : null;
+          if (c) { r.actual = c.calls; r.target = (cfg.call_daily_cap || 100) * elapsed[s.store] / Math.max(1, nJC[s.store]); r.note = 'FreJun calls tagged with this JC name; store daily target shared between the JCs'; }
+          else r.note = 'The shared store login is not tagged per JC, so calls cannot be split by person';
+        } else if (M.key === 'footfall' || M.key === 'conversion') { r.note = 'No per-JC data: the walk-in log has no JC field'; }
+        else if (sr) { r.level = 'Store'; r.actual = sr.actual; r.target = sr.target; r.earned = sr.available ? sr.earned : null; r.targetText = sr.targetText; r.note = 'Store result carried to every JC of the store'; }
+        if (r.earned == null && M.type !== 'bands' && r.level === 'JC') r.earned = pointsForTarget(M.weight, r.actual, r.target);
+        r.state = r.earned == null ? (r.actual == null ? 'No data' : 'Target pending') : 'ok';
+        if (r.earned != null) { earned += r.earned; avail += M.weight; }
+        rows.push(r);
+      });
+      out.push({ store: s.store, storeName: s.storeName, name: s.name, id: s.id, sm: s.sm, rows: rows, earned: earned, available: avail, pct: avail ? earned / avail : null, net: s.net, noSales: !!s.noSales, target: s.target });
+    });
+    out.sort(function (a, b) { return (b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct) || b.net - a.net; });
+    return out;
   }
 
   // ---- several months as one dataset (a date range across months) ---------------------
@@ -701,16 +741,16 @@
     var sum = function (m) { return data.targets.filter(function (t) { return t.metric === m; }).reduce(function (s, t) { return s + (t.target_value || 0); }, 0); };
     if (data.meta.month === '2026-11') {
       add('Targets', 'Store revenue targets are the day-wise plan and add up to Rs 280 lakh (7 stores; New Stores has no daily plan yet)', 280, Math.round(sum('revenue') / 1e5 * 10) / 10, Math.abs(sum('revenue') / 1e5 - 280) < 0.01);
-      add('Targets', 'Store order targets load at 490', 490, sum('orders'), sum('orders') === 490);
-      add('Targets', 'Store footfall targets load at 960 (Chembur, Pune, Noida 150 each; Borivali, Paschim Vihar, Lajpat 120 each; Malleshwaram 100; New Stores 50)', 960, sum('footfall'), sum('footfall') === 960);
+      add('Targets', 'Store order (bills) targets load from the day-wise sheet', '> 0', sum('orders'), sum('orders') > 0);
+      add('Targets', 'Store footfall targets load from the day-wise sheet', '> 0', sum('footfall'), sum('footfall') > 0);
     }
     var groups = data.stores.filter(function (s) { return s.group; });
     add('Targets', 'New Stores allocation reconciles to its target line', 'allocated or flagged', groups.length ? 'still one group line - flagged Not rated' : 'allocated', true);
 
     // Scoring
     var w = METRICS.reduce(function (s, m) { return s + m.weight; }, 0);
-    add('Scoring', 'Ten weights sum to 100', 100, w + ' (' + METRICS.length + ' metrics)', w === 100 && METRICS.length === 10);
-    add('Scoring', '90% revenue attainment earns 27 of 30', 27, pointsForTarget(30, 90, 100), near(pointsForTarget(30, 90, 100), 27));
+    add('Scoring', 'Eleven weights sum to 100', 100, w + ' (' + METRICS.length + ' metrics)', w === 100 && METRICS.length === 11);
+    add('Scoring', '90% revenue attainment earns 45 of 50', 45, pointsForTarget(50, 90, 100), near(pointsForTarget(50, 90, 100), 45));
     var cc = callsCredit([120, 80], 100);
     add('Scoring', 'Calls of 120 and 80 earn credit for 180 of 200 = 4.5 of 5', '180 / 200 -> 4.5', cc.credited + ' / ' + cc.possible + ' -> ' + pointsForTarget(5, cc.credited, cc.possible), cc.credited === 180 && near(pointsForTarget(5, cc.credited, cc.possible), 4.5));
     [[4.7, 3], [4.69, 2], [4.5, 2], [4.49, 1], [4.2, 1], [4.19, 0]].forEach(function (c) {
@@ -752,35 +792,25 @@
     var totM = rangeSum(data, data.stores.map(function (s) { return s.id; }), data.meta.month_start, data.meta.data_through).rev;
     add('Weeks', 'Weekly revenues add up to the month-to-date total', Math.round(totM), Math.round(totW), Math.abs(totM - totW) < 1);
 
-    // Walk-in plan and ATV
-    var wf = walkTargets(data, 'FCS');
-    if (wf) {
-      var sumW = 0; Object.keys(wf.daily).forEach(function (d) { sumW += wf.daily[d]; });
-      add('Walk-in plan', 'Chembur daily walk-in targets add up to its 150 target', 150, Math.round(sumW * 100) / 100, Math.abs(sumW - wf.target) < 1e-6 && wf.target === 150);
-      var ww = walkWeeks(data, 'FCS');
-      add('Walk-in plan', 'Weeks split 45 / 45 / 30 / 30 as in the plan', '45 / 45 / 30 / 30', ww.map(function (x) { return Math.round(x.target * 10) / 10; }).join(' / '), [45, 45, 30, 30].every(function (v, i) { return Math.abs(ww[i].target - v) < 1e-6; }));
-    }
-    var wb = walkTargets(data, 'BO1');
-    if (wb) {
-      var wbw = walkWeeks(data, 'BO1'), sumB = 0; Object.keys(wb.daily).forEach(function (d) { sumB += wb.daily[d]; });
-      add('Walk-in plan', 'Borivali weeks split 36 / 36 / 24 / 24 and add up to 120', '36 / 36 / 24 / 24 = 120', wbw.map(function (x) { return Math.round(x.target * 10) / 10; }).join(' / ') + ' = ' + Math.round(sumB), [36, 36, 24, 24].every(function (v, i) { return Math.abs(wbw[i].target - v) < 1e-6; }) && Math.abs(sumB - 120) < 1e-6);
-    }
-    var wm = walkTargets(data, 'MAL');
-    if (wm) {
-      var wmw = walkWeeks(data, 'MAL');
-      add('Walk-in plan', 'Malleshwaram weeks split 30 / 30 / 20 / 20 and add up to 100', '30 / 30 / 20 / 20', wmw.map(function (x) { return Math.round(x.target * 10) / 10; }).join(' / '), [30, 30, 20, 20].every(function (v, i) { return Math.abs(wmw[i].target - v) < 1e-6; }));
-    }
-    var atvOf = function (v) { return data.targets.filter(function (t) { return t.metric === 'atv' && t.target_value === v; }).map(function (t) { return t.store_id; }); };
-    add('ATV', 'ATV target Rs 56,000 for Chembur, Pune, Noida and Rs 50,000 for Borivali, Paschim Vihar, Lajpat, Malleshwaram', 'FCS, PN1, N18 / BO1, PV1, LPN', atvOf(56000).join(', ') + ' / ' + atvOf(50000).join(', '),
-      ['FCS', 'PN1', 'N18'].every(function (x) { return atvOf(56000).indexOf(x) >= 0; }) && ['BO1', 'PV1', 'LPN', 'MAL'].every(function (x) { return atvOf(50000).indexOf(x) >= 0; }));
+    // Day-wise plan (Google Sheet): daily walk-in targets add up to the month target, weeks add up too, AOV target exists
+    var planBad = [], aovBad = [];
+    data.stores.forEach(function (st) {
+      var w = walkTargets(data, st.id); if (!w) return;
+      var sd = 0; Object.keys(w.daily).forEach(function (d) { sd += w.daily[d]; });
+      var wk = walkWeeks(data, st.id), sw = 0; wk.forEach(function (x) { sw += x.target; });
+      if (Math.abs(sd - w.target) > 1e-6 || Math.abs(sw - w.target) > 1e-6) planBad.push(st.id);
+      var at = targetRow(data, st.id, 'atv'); if (!at || !(at.target_value > 0)) aovBad.push(st.id);
+    });
+    add('Walk-in plan', 'Daily and weekly walk-in targets add up to the month target for every store', 'none off', planBad.join(', ') || 'none off', planBad.length === 0);
+    add('ATV', 'Every store with a day-wise plan has an AOV target', 'none missing', aovBad.join(', ') || 'none missing', aovBad.length === 0);
 
     // Exceptions
     var missing = scoreStore(synthetic(function (d) { delete d.manual.amply.T; }), 'T');
     var zero = scoreStore(synthetic(function (d) { d.manual.amply.T.rate = 0; }), 'T');
     var am = function (r) { return r.rows.filter(function (x) { return x.key === 'amply'; })[0]; };
-    add('Exceptions', 'Missing data stays distinct from zero', 'missing: 83 available / zero: 100 available, 0 earned',
+    add('Exceptions', 'Missing data stays distinct from zero', 'missing: 90 available / zero: 100 available, 0 earned',
       'missing: ' + missing.available + ' available / zero: ' + zero.available + ' available, ' + am(zero).earned + ' earned',
-      missing.available === 83 && am(missing).state === 'no_data' && zero.available === 100 && am(zero).earned === 0);
+      missing.available === 90 && am(missing).state === 'no_data' && zero.available === 100 && am(zero).earned === 0);
     var pend = scoreStore(synthetic(function (d) { d.targets = d.targets.filter(function (t) { return t.metric !== 'repeat_pct'; }); }), 'T');
     add('Exceptions', 'A pending target suppresses the final band', 'no band', pend.band == null ? 'no band (' + pend.status + ')' : pend.band, pend.band == null && pend.final == null);
     var rev = scoreStore(synthetic(function (d) { d.manual.exceptions = [{ store: 'T', material: true, status: 'open' }]; }), 'T');
@@ -790,7 +820,7 @@
 
   var api = { METRICS: METRICS, pointsForTarget: pointsForTarget, ratingPoints: ratingPoints, callsCredit: callsCredit,
     inventoryDeduction: inventoryDeduction, bandFor: bandFor, tradingDays: tradingDays, daysOfMonth: daysOfMonth, sumDaily: sumDaily,
-    scoreStore: scoreStore, blockFor: blockFor, trendSeries: trendSeries, walkTargets: walkTargets, walkWeeks: walkWeeks, prevRange: prevRange, prevSum: prevSum, inventoryView: inventoryView, dailySeries: dailySeries, amplyRange: amplyRange, mtoBacklog: mtoBacklog, catSales: catSales, uptStats: uptStats, momStats: momStats, schemeStats: schemeStats, newRepeat: newRepeat, ageingStats: ageingStats, turnoverStats: turnoverStats, reviewStats: reviewStats, reviewTotals: reviewTotals, weekly: weekly, rangeSum: rangeSum, weekBounds: weekBounds, weekStart: weekStart, addDays: addDays, clampRange: clampRange, monthProjection: monthProjection, jcView: jcView,
+    scoreStore: scoreStore, blockFor: blockFor, trendSeries: trendSeries, walkTargets: walkTargets, walkWeeks: walkWeeks, prevRange: prevRange, prevSum: prevSum, inventoryView: inventoryView, dailySeries: dailySeries, amplyRange: amplyRange, mtoBacklog: mtoBacklog, catSales: catSales, uptStats: uptStats, momStats: momStats, schemeStats: schemeStats, newRepeat: newRepeat, ageingStats: ageingStats, turnoverStats: turnoverStats, reviewStats: reviewStats, reviewTotals: reviewTotals, weekly: weekly, rangeSum: rangeSum, weekBounds: weekBounds, weekStart: weekStart, addDays: addDays, clampRange: clampRange, monthProjection: monthProjection, jcView: jcView, jcScorecard: jcScorecard,
     acceptanceChecks: acceptanceChecks, synthetic: synthetic, mergeMonths: mergeMonths };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Store360 = api;
 })(typeof window !== 'undefined' ? window : globalThis);

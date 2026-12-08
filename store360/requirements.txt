@@ -3,3 +3,4 @@ gunicorn==22.0.0
 google-cloud-bigquery==3.25.0
 google-auth[requests]>=2.29
 requests>=2.31
+openpyxl>=3.1
