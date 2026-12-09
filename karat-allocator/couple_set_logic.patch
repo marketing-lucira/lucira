@@ -1,0 +1,630 @@
+--- a/public/index.html
++++ b/public/index.html
+@@ -606,6 +606,8 @@
+   #storeModalTable{ min-width:1000px; }
+   #storeModalTable th, #storeModalTable td{ text-align:left; }
+   #storeModalTable th.num, #storeModalTable td.num{ text-align:right; }
++  .lk-btn{ appearance:none; border:1px solid var(--border); background:transparent; color:var(--ink-secondary); font:inherit; font-weight:600; font-size:13px; padding:9px 14px; border-radius:9px; cursor:pointer; }
++  .lk-btn:hover{ border-color:var(--accent); color:var(--ink); }
+ </style>
+ <body>
+ <nav class="top-nav">
+@@ -763,6 +765,30 @@
+     <div class="table-scroll"><table id="karatTabCollectionTable"></table></div>
+   </div>
+ 
++  <div class="card" id="coupleCard">
++    <div class="card-head">
++      <div class="card-title">Couple bands</div>
++      <div class="card-note">Pairs of styles that are bought together (his and hers bands). When one style of a pair comes into the SKU pick list (for the selected city), the other style is added too &mdash; even when it has no views or sales in that city &mdash; because a couple buys both. The table shows what the pick list holds for the city selected above. An admin can change the pairs: Edit, or Import (an Excel or CSV that only has the style codes) &rarr; Save for everyone.</div>
++    </div>
++    <div class="control-row">
++      <div class="control-label">Pairs</div>
++      <div class="custom-qty"><span id="coupleDisplay" style="font-weight:700; padding:0 4px;"></span></div>
++    </div>
++    <div class="table-scroll"><table id="coupleTable"></table></div>
++  </div>
++
++  <div class="card" id="setsCard">
++    <div class="card-head">
++      <div class="card-title">Sets</div>
++      <div class="card-note">Styles that belong to one set (earrings, pendant, ring, bracelet of the same design). Same rule as couple bands: when one style of a set comes into the SKU pick list for the selected city, every other style of that set is added too &mdash; even when it has no views or sales in that city. Each added piece takes the place of the weakest pick of its own category and karat, so the category, karat and group totals stay as the plan says. Sets that are in the list are shown first. An admin can change the sets: Edit, or Import (an Excel or CSV that only has the style codes) &rarr; Save for everyone.</div>
++    </div>
++    <div class="control-row">
++      <div class="control-label">Sets</div>
++      <div class="custom-qty"><span id="setsDisplay" style="font-weight:700; padding:0 4px;"></span></div>
++    </div>
++    <div class="table-scroll" style="max-height:520px; overflow:auto;"><table id="setsTable"></table></div>
++  </div>
++
+   <footer>Source: store based plan.xlsx &middot; category &amp; sub category sheets</footer>
+ </div>
+ </div>
+@@ -824,11 +850,12 @@
+     <div class="card">
+       <div class="card-head">
+         <div class="card-title">Full SKU Pick List &mdash; auto-generated from your plan</div>
+-        <div class="card-note" id="genPickListNote">One concrete SKU list for the whole overall-quantity plan: each category's total (Karat Allocator) is split into Price Band &times; Karat buckets (same table), each bucket's Bestseller share (Bestseller table) is filled first with real Bestseller-tagged SKUs, the rest with other real SKUs in that exact bucket &mdash; SKUs that meet the pick rule first (lifetime sales of 2 or more; then 1 sale on a product live for 30 days or less; then an ATC % of 0.5% or more (add-to-carts ÷ PDP views, from GA4); New Arrivals and Unique Designs are not put through this rule), then ranked by Sales first, then Checkout, ATC %, ATC and PDP views (city-specific when the Karat Allocator/Slab Analysis city filter is set, company-wide on All Cities &mdash; change it on either of those tabs and this list updates too). Every category's own count always matches its Karat Allocator target exactly; a bucket short on distinct designs is topped up from elsewhere in the <em>same</em> category, never from another category. Never duplicates a SKU or design.</div>
++        <div class="card-note" id="genPickListNote">One concrete SKU list for the whole overall-quantity plan (the last step adds the couple band and set partners: see the "Added Because Of" column): each category's total (Karat Allocator) is split into Price Band &times; Karat buckets (same table), each bucket's Bestseller share (Bestseller table) is filled first with real Bestseller-tagged SKUs, the rest with other real SKUs in that exact bucket &mdash; SKUs that meet the pick rule first (lifetime sales of 2 or more; then 1 sale on a product live for 30 days or less; then an ATC % of 0.5% or more (add-to-carts ÷ PDP views, from GA4); New Arrivals and Unique Designs are not put through this rule), then ranked by Sales first, then Checkout, ATC %, ATC and PDP views (city-specific when the Karat Allocator/Slab Analysis city filter is set, company-wide on All Cities &mdash; change it on either of those tabs and this list updates too). Every category's own count always matches its Karat Allocator target exactly; a bucket short on distinct designs is topped up from elsewhere in the <em>same</em> category, never from another category. Never duplicates a SKU or design.</div>
+       </div>
+       <div class="tabs" id="genPickCategoryTabs"></div>
+       <div class="filter-grid" id="genPickFilterGrid"></div>
+       <div class="stat-grid" id="genPickListStat" style="grid-template-columns:repeat(3,1fr);"></div>
++      <div class="card-note" id="genPickLinkNote"></div>
+       <div class="genpick-toolbar">
+         <div class="card-note" id="genPickFilteredCountNote" style="font-weight:700; color:var(--ink);"></div>
+         <button class="btn-export" id="genPickExportBtn" type="button">&#8681; Export CSV</button>
+@@ -1088,6 +1115,8 @@
+       <li><strong>Metal Color</strong> &mdash; fixed distribution for the whole quantity: Yellow Gold (YG) 70%, Rose Gold (RG) 20%, White Gold (WG) 10% (for example 350 / 100 / 50 at 500 pieces). Two-tone pieces count with their gold colour: Yellow-White (YW) in YG and Rose-White (RW) in RG. The Metal Color table and the pick list use this mix; the pick list prefers SKUs of a colour that is still below its target.</li>
+       <li><strong>Collection</strong> &mdash; collections get 20% of the plan (100 pieces at 500), in two parts. <em>A. Fixed collection allocation (72 pieces, 14.4%):</em> Nakshatra, Petalique, On The Move, Portuguese, Hexa and Peacock get 12 pieces each (2.4% each). Each fixed collection has the same structure: 3 Rings, 3 Earrings, 3 Bracelets and 3 Pendant / Necklace pieces (12 in total), chosen from the collection's best performers (sales, checkouts, add-to-cart, PDP views). They sit inside the 500-piece pick list, in any product group. <em>B. Performance-based allocation (28 pieces, 5.6%):</em> the rest of the 20% (the "Not Fixed" rows) goes to every other collection (Eterna is one of them), split by Merged % (GA4 add-to-cart share plus sales share, for the selected city), so it is never spread equally. The Collection table shows A (Fixed total, 72), B (Not Fixed total, 28) and the collections total (100). Names that differ only in capital letters, spacing or a trailing &ldquo;Collection&rdquo; (Peacock and PEACOCK, On the move and On The Move) are one collection and are added together: a fixed collection uses its own name, any other collection its most used spelling. So a fixed collection never shows a second time under Not Fixed. The other 80% (400 pieces) follows the category, sub category, karat, metal colour and price band logic above. The earlier 200-piece total (40%) was reduced to 100 on 26 Nov 2026, and an attempt to take Not Fixed targets from sub categories was dropped; a saved plan that still held 200 is read as 100.</li>
+       <li><strong>Bestseller</strong> &mdash; the Bestseller table was removed from this tab (24 Nov 2026); the Bestseller count of the plan is the 100 Bestseller pieces of the product mix in the pick list. The Bestseller target is always the product mix's 100 of 500 (20%). It is built in three steps for the selected city: first the bestsellers the city itself has (for example 16), then the bestsellers of the other cities of the same state, then the rest of India, until the 100 are reached. For All Cities it is all-India. The target is spread over the categories by each step's own category counts of GA4 Bestseller SKUs (&ldquo;Pendants&rdquo; and &ldquo;Charms &amp; Pendants&rdquo; are joined as &ldquo;Pendant&rdquo;). A final Bestseller pass swaps in the best unused Bestseller SKUs (same category and karat) for weaker picks until the 100 are reached, as long as enough Bestseller SKUs exist in the catalogue. In the pick list the Bestseller SKUs of each price band and karat are chosen in the same order: SKUs with sales / checkouts / add-to-cart in the city first, then in the state, then in all of India. The Store Comparison Bestseller plan uses the same 100 and the same three steps. The city &rarr; state link comes from the GA4 state of each city; a city with no known state skips the state step.</li>
++      <li><strong>Couple bands</strong> &mdash; a list of style pairs that are bought together (his and hers bands). The built-in list (20 Nov 2026) has 10 pairs: MR0890 + R00890, MR0891 + R00891, MR0892 + R00892, MR0893 + R00893, MR0894 + R00894, R00819 + R00820, R00824 + R00825, R00828 + R00829, R00846 + R00889, R00847 + R00848. Rule: when one style of a pair is in the SKU pick list for the selected city, the other style is put in too, whatever its own PDP views, add-to-cart or sales in that city, because a couple buys both. It is the last step of the pick list (after the collection, Bestseller, New Arrivals and Unique Designs steps). The partner's SKU is the best-ranked SKU of its style by the pick rule among the SKUs that can be picked, in the same karat and metal colour as the first one when possible. It replaces the weakest pick of the same category and karat (same price band first): an ordinary pick first, then a Solitaire pick above the Solitaire target, then a New Arrival or Unique Design above its target; never a Bestseller, a collection piece the plan needs, or a piece of another set or couple band. So the category, karat and group totals stay as the plan says; only when no such pick is left does it take a Solitaire pick, a slot of another karat, or (pendant and necklace) the slot of the other. A partner that belongs to a fixed collection takes the place of another piece of the same collection when one can be replaced; when all of them are set or couple band pieces themselves, the collection can end above its fixed pieces (for example Nakshatra), because the pair or set must come complete. When neither style of a pair is in the list, nothing is added. Platinum pairs (karat 95: R00819 + R00820, R00824 + R00825, R00828 + R00829) are outside the 9 / 14 / 18KT plan, so they never come into the pick list. The Couple bands card at the bottom of the Karat Allocator tab shows every pair, the SKUs the list holds and the status. In the SKU Lists table, the <em>Added Because Of</em> column says which SKUs were added as a couple band partner (or set partner) and which are part of one on their own; the <em>Couple Band With</em> and <em>Set With</em> columns name the other style; the <em>Couple Band</em> and <em>Set</em> filters show only those SKUs; and the line above the table counts them. An admin can change the pairs with Edit, or with Import (an Excel or CSV that only has the style codes: one pair per row, two columns; heading rows and blank cells are ignored; the import replaces the list, opens it for checking and changes nothing until Save for everyone). A saved list replaces the built-in one; saving an empty list brings the built-in list back.</li>
++      <li><strong>Sets</strong> &mdash; a list of sets: the earrings (PE), pendant (PD), ring (PR) and bracelet (PB) of one design, as in the SET sheet (built-in list of 20 Nov 2026: 186 sets &mdash; 110 with earrings + pendant + ring, 9 of them also with a bracelet; 67 with earrings + pendant, 8 of them also with a bracelet; and 9 other rows such as PD0245 + PR0245, PPE008 + PGP008 + PPB008, NE0012 + N00012, E00341 + R00583, PD0263 + R00657). The rule is the same as for couple bands and runs in the same last step of the pick list: when one style of a set is in the SKU pick list for the selected city, every other style of that set is put in too, whatever its own PDP views, add-to-cart or sales in that city. A piece added for a set can itself be half of a couple band (and the other way round); the step repeats until nothing more has to be added. A set piece that belongs to a fixed collection counts for that collection, so a collection whose designs are also sets (for example Nakshatra) can hold more than its fixed pieces. A style whose category is outside the plan, that has no 9 / 14 / 18KT SKU, or that cannot be picked (in no store and not on Shopify) cannot be added and is shown as such on the Sets card. The Sets card shows every set, how many of its styles the list holds, the SKUs and the status (sets in the list first). An admin can change the sets with Edit or Import (one set per row, 2 to 6 styles in as many columns as the set has; a style can be in one set only). Because most set pendants are in the Pendant category, whose plan total is small, the pick list usually holds more Pendant pieces than the plan and the same number fewer Necklace pieces when sets are in force; Pendant and Necklace together stay exact.</li>
+       <li><strong>Edit plan (admin only)</strong> &mdash; admins see an Edit plan button at the top right (other users do not). It opens the plan numbers at 500 pieces: the five Product category allocation numbers (Solitaire, Bestseller, New Arrivals, Unique Designs, Generic; must add up to 500), the Category totals (500), the Karat mix of each category (9KT / 14KT / 18KT, each category adds up to 100%), the Metal colour mix (100%), the list of fixed collections (choose any collections and their pieces, add or remove rows; the original five are Nakshatra, Petalique, On The Move, Portuguese and Hexa at 12 each). Each block shows how many are left or over, and Save is enabled only when every block adds up. Saving stores the numbers for everyone and the dashboard reloads: every table, the pick lists, the Store tab and the quantity-based splits are recalculated from the new numbers. Reset to original brings back the numbers described in this tab (180 / 100 / 25 / 25 / 170, the karat mix each category has in the karat grid, 70 / 20 / 10, 175 / 155 / 20 / 60 / 20 / 50 / 20, 12 each, 100; karat mixes as in the karat grid). The server also refuses saves from anyone who is not an admin.</li>
+       <li><strong>Sign-in and Admin</strong> &mdash; the dashboard opens only with an office Google account (@lucirajewelry.com); there is no separate username or password. After Google recognises your account you see a Sign in page (same style as the Stock Order dashboard) and confirm with one click, or choose "Use a different account"; you stay signed in for 8 hours. The signed-in email shows at the top right. Admins see an Admin button there: a list of everyone who has signed in (first login, last seen, number of visits, Online / Offline) and a Block / Unblock button for each person, plus a box to block an email before that person ever signs in. A blocked person is stopped within about 20 seconds. Admins cannot be blocked. The only admin is data@lucirajewelry.com.</li>
+       <li><strong>City filter</strong> &mdash; tick one city or several. Several cities are added together. The filter changes the Merged % tables, so it also changes Ring Size, Bracelet Size, Karat, Metal Color, Collection and Bestseller. The Slab Analysis tab shares the same city choice.</li>
+@@ -1198,6 +1227,7 @@
+       <li><strong>One per design.</strong> A SKU is never picked twice, and only one SKU is picked per design (style code). Other sizes, karats or colours of a picked design are skipped. The style is the catalog's style code; when the catalog has none it is read from the SKU code (LJ-R00809-14YGLGD-14 &rarr; R00809), and only a SKU with no readable style code counts as its own design.</li>
+       <li><strong>Top-ups.</strong> If a bucket runs short and its category is still below its total, the list tops up in this order: (a) more SKUs of the same karat from other price bands in the same category; (b) if that karat is used up, any karat or band in the same category; (c) last, it relaxes the one-per-design rule. Nothing is ever taken from another category. Any gap that remains is shown in the "Shortfall" tile.</li>
+       <li><strong>Suggested Size</strong> (rings and bracelets only) &mdash; shown only when this exact size already has stock somewhere. It suggests the nearest real size of the same design that has no stock anywhere, as a size worth adding. For rings it checks even sizes going up first (14, 16, 18&hellip;), then down. For bracelets it checks the next real size on each side. It shows "Not Available" if there is no such size, and stays blank for other categories or SKUs with no stock of their own.</li>
++      <li><strong>Couple bands and sets (last step).</strong> After every other step, the couple band and set partners are added: when the list holds one style of a pair or set, the other styles of it are put in too (see Couple bands and Sets above), replacing the weakest pick of their own category and karat. The Added Because Of column shows them.</li>
+       <li><strong>Viewing the list.</strong> Category tabs, the search box and the filters only change what is shown and exported. They never change which SKUs were generated. Every column can be sorted, and Export CSV downloads exactly what you see.</li>
+     </ol>
+   </div>
+@@ -1712,13 +1742,31 @@
+   metal: { YG:70, RG:20, WG:10 },
+   categories: { 'rings':175, 'earings':155, 'only pendant':20, 'necklace':60, 'manglasutra/tanmniya':20, 'bracelets':50, 'nose pin':20 },
+   fixedPieces: { 'Nakshatra':12, 'Petalique':12, 'On The Move':12, 'Portuguese':12, 'Hexa':12, 'Peacock':12 },
+-  collectionTotal: 100
++  collectionTotal: 100,
++  // Couple bands: pairs of style codes bought together. Sets: styles of one set (2 to 6). When one style of a pair / set is in the pick list,
++  // the others are added too. A saved list (Couple bands / Sets cards) replaces the built-in one; an empty saved list brings the built-in one back.
++  couplePairs: [['MR0890','R00890'],['MR0891','R00891'],['MR0892','R00892'],['MR0893','R00893'],['MR0894','R00894'],['R00819','R00820'],['R00824','R00825'],['R00828','R00829'],['R00846','R00889'],['R00847','R00848']],
++  // Sets: styles that belong to one set (earrings, pendant, ring, bracelet of the same design). When one style of a set is in the
++  // pick list, every other style of that set is added too. Built-in list (20 Nov 2026): the SET sheet, 186 sets.
++  productSets: (function(){
++    const out = [], rng = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i).padStart(4, '0'));
++    const add = (list, parts) => list.forEach(t => { const n = t.slice(0, 4), st = parts.map(p => p + n); if (t.endsWith('B')) st.push('PB' + n); out.push(st); });
++    // Earrings + Pendant + Ring (B = the set also has a Bracelet)
++    add('0252 0253 0276 0277B 0305 0321B 0322B 0323B 0327B 0329 0330B 0331 0333 0334 0335 0355B 0356 0376B 0377 0378 0379 0380 0381 0382 0383 0384 0385 0387 0388 0389 0390 0391 0399B 0420 0421 0422 0423 0424 0425 0426 0427 0428 0430 0435 0436 0437 0438 0442 0444 0445 0446 0447 0448 0454 0478 0479 0480 0485'.split(' ')
++      .concat(rng(486, 501), ['0505', '0513', '0514', '0515'], rng(520, 542), rng(544, 550), ['0561', '0562']), ['PE', 'PD', 'PR']);
++    // Earrings + Pendant (B = also a Bracelet)
++    add('0054 0055 0056 0057 0058 0084 0085 0101 0102 0103 0104 0105 0107 0108 0109 0110 0111 0249 0250 0251 0254 0255 0256 0257 0273 0296 0297 0299 0300 0301 0306 0308 0309 0310 0311 0312 0313 0326B 0336 0337 0338 0339 0340 0341 0342 0343 0393 0395 0396B 0400B 0401B 0402 0403 0404B 0431 0432 0433 0434 0441 0443 0453 0455 0458 0464 0466B 0467B 0468B'.split(' '), ['PE', 'PD']);
++    // the other rows of the sheet
++    [['PD0245', 'PR0245'], ['PE0275', 'PR0275'], ['PE0429', 'PR0429'], ['PE0543', 'PR0543'], ['PPE008', 'PGP008', 'PPB008'], ['NE0012', 'N00012'], ['E00341', 'R00583'], ['NE0119', 'N00119'], ['PD0263', 'R00657']].forEach(x => out.push(x));
++    return out;
++  })()
+ };
+ const PLAN = (function(){
+   const o = JSON.parse(JSON.stringify(PLAN_DEFAULT)), w = window.__PLAN__ || {};
+   Object.keys(o).forEach(k => { if (w[k] !== undefined && w[k] !== null) o[k] = (typeof o[k] === 'object') ? Object.assign(o[k], w[k]) : w[k]; });
+   if (w.fixedPieces && Object.keys(w.fixedPieces).length) o.fixedPieces = Object.assign({}, w.fixedPieces);
+   Object.keys(o.karatByCat).forEach(c => { o.karatByCat[c] = Object.assign({}, PLAN_DEFAULT.karatByCat[c], (w.karatByCat || {})[c] || {}); });
++  ['couplePairs', 'productSets'].forEach(k => { o[k] = JSON.parse(JSON.stringify((Array.isArray(w[k]) && w[k].length) ? w[k] : PLAN_DEFAULT[k])); });   // lists: replaced as a whole, never merged item by item
+   return o;
+ })();
+ // Karat split per category (9KT / 14KT / 18KT, each category adds up to 100). Any other category uses 10 / 70 / 20.
+@@ -3281,15 +3329,124 @@
+     });
+   })();
+ 
++  // Linked styles (last step): couple bands and sets. When one style of a pair / set is in the list, every other style of it is
++  // put in too, whatever its own views or sales in the selected city (a couple buys both bands; a set is sold as a set).
++  // The SKU taken is the best-ranked SKU of that style (the pick rule), in the same karat and metal colour as the style that
++  // brought it in when possible. It replaces the weakest pick of its own category and karat (same price band first), so the
++  // category, karat, collection, Bestseller, New Arrivals and Unique Designs totals stay as they were: first an ordinary pick, then a
++  // Solitaire pick above the Solitaire target, then a New Arrival / Unique Design above its target; only when none is left, a
++  // Solitaire pick, another karat of the category, and for a pendant a necklace slot (and the other way round).
++  // A piece of a fixed collection takes the place of another piece of that same collection, so the collection keeps its pieces.
++  const linked = { couple: { added: [], missing: [] }, sets: { added: [], missing: [] } };
++  (function(){
++    const links = new Map();   // STYLE -> [{ kind, other }]
++    const addLink = (kind, arr) => { const m = arr.map(c => String(c).toUpperCase()); m.forEach(a => m.forEach(b => { if (a !== b) { if (!links.has(a)) links.set(a, []); links.get(a).push({ kind, other: b }); } })); };
++    (PLAN.couplePairs || []).forEach(p => addLink('couple', p));
++    (PLAN.productSets || []).forEach(p => addLink('set', p));
++    if (!links.size) return;
++    const byStyle = new Map();
++    skuRows.forEach(r => { const k = String(r[SKU_F.STYLE]).toUpperCase(); if (links.has(k)) { let a = byStyle.get(k); if (!a) byStyle.set(k, a = []); a.push(r); } });
++    const styleOf = x => String(x.row[SKU_F.STYLE]).toUpperCase();
++    const present = new Map();
++    rowsOut.forEach(x => { const st = styleOf(x); if (links.has(st) && !present.has(st)) present.set(st, x); });
++    const isBest = r => r[SKU_F.BEST] === 'Bestseller', isSol = r => r[SKU_F.SOLITAIRE] === 'Solitaire';
++    const isNewA = r => skuNewArrival.has(r[SKU_F.SKU]);
++    const isUniq = r => !(Number(r[SKU_F.QTY]) > 0) && !(pickSales(r[SKU_F.SKU]) > 0);
++    const PAIR = { 'Pendant': 'Necklace', 'Necklace': 'Pendant' };
++    const base = v => !isBest(v.row) && !links.has(styleOf(v)) && !protectedRow(v);
++    const tryAdd = (st, link) => {
++      const log = link.kind === 'couple' ? linked.couple : linked.sets, mate = link.other, x = present.get(st);
++      const cands = (byStyle.get(mate) || []).filter(r => planCatOf(r) && PLAN_KARATS.includes(r[SKU_F.KARAT]) && !usedSkus.has(r[SKU_F.SKU]))
++        .sort((a, b) => ((b[SKU_F.KARAT] === x.row[SKU_F.KARAT]) - (a[SKU_F.KARAT] === x.row[SKU_F.KARAT])) || ((b[SKU_F.METALCOLOR] === x.row[SKU_F.METALCOLOR]) - (a[SKU_F.METALCOLOR] === x.row[SKU_F.METALCOLOR])) || rulePriority(a, b, slabCity));
++      if (!cands.length) { log.missing.push({ style: st, mate, why: byStyle.has(mate) ? 'no unused 9 / 14 / 18KT SKU of that style' : 'no pickable SKU of that style (not in the catalog, outside the gold plan, or in no store and not on Shopify)' }); return false; }
++      // group counts now (they change after every add): a pick may be replaced only while its group stays at or above its target
++      const solSur = rowsOut.filter(y => isSol(y.row) && !isBest(y.row)).length > (productMixTargets.solitaire || 0);
++      const newSur = rowsOut.filter(y => isNewA(y.row) && !isBest(y.row) && !isSol(y.row)).length > (productMixTargets.newarrival || 0);
++      const uniqSur = rowsOut.filter(y => isUniq(y.row) && !isBest(y.row) && !isSol(y.row) && !isNewA(y.row)).length > (productMixTargets.unique || 0);
++      const tiers = [
++        v => base(v) && !isSol(v.row) && !isNewA(v.row) && !isUniq(v.row),                    // an ordinary pick
++        v => base(v) && isSol(v.row) && !isNewA(v.row) && !isUniq(v.row) && solSur,            // a Solitaire pick above the Solitaire target
++        v => base(v) && !isSol(v.row) && isNewA(v.row) && newSur,                              // a New Arrival above its target
++        v => base(v) && !isSol(v.row) && !isNewA(v.row) && isUniq(v.row) && uniqSur,           // a Unique Design above its target
++        v => base(v) && isSol(v.row) && !isNewA(v.row) && !isUniq(v.row),                      // last resort: a Solitaire pick
++      ];
++      const swap = (v, c, catLabel) => {
++        const old = v.row;
++        addHave(v, -1);
++        usedSkus.delete(old[SKU_F.SKU]); usedStyles.delete(styleKeyOf(old));
++        usedSkus.add(c[SKU_F.SKU]); usedStyles.add(styleKeyOf(c));
++        v.row = c; v.category = catLabel; v.karat = c[SKU_F.KARAT]; v.band = (c[SKU_F.BAND] && c[SKU_F.BAND] !== 'Not Available') ? c[SKU_F.BAND] : v.band; v.swapped = true;
++        if (link.kind === 'couple') v.coupleAdded = true; else v.setAdded = true;
++        addHave(v, 1);
++        present.set(mate, v);
++        log.added.push({ style: mate, forStyle: st, sku: c[SKU_F.SKU] });
++        return true;
++      };
++      const weakest = (victims, c) => victims.sort((a, b) => ((b.karat === c[SKU_F.KARAT]) - (a.karat === c[SKU_F.KARAT])) || ((b.band === c[SKU_F.BAND]) - (a.band === c[SKU_F.BAND])) || rulePriority(b.row, a.row, slabCity))[0];
++      // a piece of a fixed collection whose product type is already full takes the place of another piece of that same collection
++      for (const c of cands) {
++        const g = collOf(c);
++        if (!(g && fixedKeys.has(g))) continue;
++        const catLabel = planCatOf(c).label, k = structOf(catLabel);
++        if (!k || ((fHave[g] || {})[k] || 0) < perStruct) continue;
++        const victims = rowsOut.filter(v => v.category === catLabel && collOf(v.row) === g && !isBest(v.row) && !links.has(styleOf(v)));
++        if (victims.length) return swap(weakest(victims, c), c, catLabel);
++      }
++      // then: same category + same karat, same category + any karat, then (pendant / necklace only) the paired category
++      const tries = [];
++      [0, 1].forEach(other => [true, false].forEach(sameKarat => tiers.forEach(free => tries.push({ other, sameKarat, free }))));
++      for (const t of tries) {
++        for (const c of cands) {
++          const g = collOf(c);
++          if (g && fixedKeys.has(g)) continue;       // handled above: a fixed collection never gets more than its pieces
++          const catLabel = planCatOf(c).label, from = t.other ? PAIR[catLabel] : catLabel;
++          if (!from) continue;
++          const victims = rowsOut.filter(v => v.category === from && (!t.sameKarat || v.karat === c[SKU_F.KARAT]) && t.free(v));
++          if (victims.length) return swap(weakest(victims, c), c, catLabel);
++        }
++      }
++      // a fixed collection's piece with a free product type slot (the collection still needs pieces of that type)
++      for (const t of tries) {
++        for (const c of cands) {
++          const g = collOf(c);
++          if (!(g && fixedKeys.has(g))) continue;
++          const catLabel = planCatOf(c).label, from = t.other ? PAIR[catLabel] : catLabel;
++          if (!from) continue;
++          const victims = rowsOut.filter(v => v.category === from && (!t.sameKarat || v.karat === c[SKU_F.KARAT]) && t.free(v));
++          if (victims.length) return swap(weakest(victims, c), c, catLabel);
++        }
++      }
++      log.missing.push({ style: st, mate, why: 'every pick of its category is a Bestseller, a collection piece the plan needs, or another set / couple band piece' });
++      return false;
++    };
++    const failed = new Set();
++    for (let round = 0; round < 6; round++) {   // a piece added for a set can itself be half of a couple band, and the other way round
++      let changed = false;
++      Array.from(present.keys()).forEach(st => links.get(st).forEach(link => {
++        if (present.has(link.other) || failed.has(link.other)) return;
++        if (tryAdd(st, link)) changed = true; else failed.add(link.other);
++      }));
++      if (!changed) break;
++    }
++    rowsOut.forEach(x => {
++      const ls = links.get(styleOf(x));
++      if (!ls) return;
++      const c = ls.find(l => l.kind === 'couple' && present.has(l.other));
++      if (c) x.couple = c.other;
++      const sw = ls.filter(l => l.kind === 'set' && present.has(l.other)).map(l => l.other);
++      if (sw.length) x.setWith = Array.from(new Set(sw)).join(' + ');
++    });
++  })();
++
+   const stillNeeded = shortfalls.reduce((a,s)=>a+(s.needed-s.filled),0);
+-  return { rowsOut, shortfalls, stillNeeded };
++  return { rowsOut, shortfalls, stillNeeded, linked };
+ }
+ 
+ const GEN_PICK_COLS = [
+-  ['category','Category'], ['group','Product Group'], ['band','Price Band'], ['karat','Karat'], ['image','Image'], ['sku','SKU'], ['sub','Sub Category'],
++  ['category','Category'], ['linkvia','Added Because Of'], ['group','Product Group'], ['band','Price Band'], ['karat','Karat'], ['image','Image'], ['sku','SKU'], ['sub','Sub Category'],
+   ['price','Price'], ['collection','Collection'], ['metalcolor','Metal Color'], ['gender','Gender'], ['solitaire','Solitaire'], ['shape','Diamond Shape'], ['carat','Carat Range'], ['best','Bestseller'], ['store','Store Availability'], ['qty','Current Qty'],
+   ['nextsize','Suggested Size'],
+-  ['pdp','PDP Views'], ['gatc','ATC'], ['gchk','Checkouts'], ['atcratio','ATC Ratio'], ['lsales','Lifetime Sales'], ['livedays','Live Days'], ['rule','Pick Rule'],
++  ['pdp','PDP Views'], ['gatc','ATC'], ['gchk','Checkouts'], ['atcratio','ATC Ratio'], ['lsales','Lifetime Sales'], ['livedays','Live Days'], ['rule','Pick Rule'], ['couple','Couple Band With'], ['setwith','Set With'],
+ ];
+ function genPickCellValue(item, k){
+   const r = item.row;
+@@ -3313,6 +3470,10 @@
+   if (k === 'lsales') return pickSales(r[SKU_F.SKU]);
+   if (k === 'livedays') return skuLiveDays(r[SKU_F.SKU]);
+   if (k === 'pdpday') { const v = skuPdpPerDay(r[SKU_F.SKU]); return v === null ? null : Math.round(v * 100) / 100; }
++  if (k === 'linkvia') return linkViaText(item);
++  if (k === 'couple') return item.couple || '';
++  if (k === 'setwith') return item.setWith || '';
++  if (k === 'rule' && (item.coupleAdded || item.setAdded)) return (item.coupleAdded ? 'Couple band partner' : 'Set partner') + ': added with its pair / set, the pick rule is not applied';
+   if (k === 'rule') return item.group === 'New Arrivals' ? 'New Arrival (rule not applied)' : item.group === 'Unique Designs' ? 'Unique Design (rule not applied)' : PICK_RULE_TEXT[pickRuleTier(r)];
+   if (k === 'pdpdays') { const p = skuGaLive(r[SKU_F.SKU]); return p ? p[1] : null; }
+   if (k === 'atcratio') { const v = skuAtcPct(r[SKU_F.SKU]); return v === null ? null : Math.round(v * 100) / 100; }
+@@ -3338,7 +3499,7 @@
+ }
+ let genPickListRows = [];
+ let genPickCategoryFilter = '';
+-const genPickFilters = { group: new Set(), karat: new Set(), bestseller: new Set(), collection: new Set(), metalColor: new Set(), gender: new Set(), band: new Set(), sub: new Set(), solitaire: new Set(), shape: new Set(), material: new Set(), vendor: new Set(), carat: new Set(), pmaterial: new Set(), stock: new Set(), storeAvail: new Set(), size: new Set(), sold: new Set(), views: new Set() };
++const genPickFilters = { cb: new Set(), st: new Set(), group: new Set(), karat: new Set(), bestseller: new Set(), collection: new Set(), metalColor: new Set(), gender: new Set(), band: new Set(), sub: new Set(), solitaire: new Set(), shape: new Set(), material: new Set(), vendor: new Set(), carat: new Set(), pmaterial: new Set(), stock: new Set(), storeAvail: new Set(), size: new Set(), sold: new Set(), views: new Set() };
+ // Filters that are worked out from the SKU row instead of read from one column
+ function gpMaterial(r){
+   const k = String(r[SKU_F.KARAT] || ''), m = String(r[SKU_F.METALCOLOR] || '');
+@@ -3369,6 +3530,8 @@
+     const r = item.row;
+     if (genPickCategoryFilter && item.category !== genPickCategoryFilter) return false;
+     if (!inSet(F.group, item.group || 'Generic')) return false;
++    if (!inSet(F.cb, coupleStateOf(item))) return false;
++    if (!inSet(F.st, setStateOf(item))) return false;
+     if (!inSet(F.karat, r[SKU_F.KARAT])) return false;
+     if (!inSet(F.bestseller, r[SKU_F.BEST])) return false;
+     if (!inSet(F.collection, r[SKU_F.COLLECTION])) return false;
+@@ -3398,6 +3561,8 @@
+   const grid = document.getElementById('genPickFilterGrid');
+   if (!grid) return;
+   const defs = [
++    { key: 'cb', label: 'Couple Band', fixed: LINK_OPTS.cb },
++    { key: 'st', label: 'Set', fixed: LINK_OPTS.st },
+     { key: 'group', label: 'Product Group', fixed: PRODUCT_MIX.map(p => p.label) },
+     { key: 'karat', label: 'Karat', idx: SKU_F.KARAT },
+     { key: 'bestseller', label: 'Bestseller', idx: SKU_F.BEST },
+@@ -3638,9 +3803,10 @@
+ 
+ function renderGeneratedPickList(){
+   if (!skuRows) return;
+-  const { rowsOut, stillNeeded } = generateFullPickList();
++  const { rowsOut, stillNeeded, linked } = generateFullPickList();
+   assignProductGroups(rowsOut);
+   genPickListRows = rowsOut;
++  lastLinked = linked; lastLinkedKey = linkKey();
+   const target = lastOverallQty || 0;
+   document.getElementById('genPickListStat').innerHTML = `
+     <div class="stat-tile"><div class="bar" style="background:var(--accent);"></div><div class="label">Plan target</div><div class="value">${fmt(target)}</div></div>
+@@ -3650,6 +3816,9 @@
+   buildGenPickCategoryTabs(rowsOut);
+   buildGenPickFilters();
+   renderGenPickListTable();
++  renderLinkNote();
++  renderCoupleCard();
++  renderSetsCard();
+ }
+ 
+ function buildGenPickCategoryTabs(rowsOut){
+@@ -3677,6 +3846,266 @@
+   renderGeneratedPickList();
+ }
+ 
++// ===== Couple bands and Sets (Karat Allocator tab) =====
++// Two lists of style codes. Couple bands: pairs of styles bought together. Sets: the earrings / pendant / ring / bracelet of one design.
++// Rule (last step of the pick list): when the list holds one style of a pair / set, every other style of it is added too, whatever
++// its own views or sales in the selected city. The lists are saved with the plan (PLAN.couplePairs, PLAN.productSets).
++let isAdminUser = false, lastLinked = null, lastLinkedKey = '', linkEdit = null;
++const linkKey = () => (lastOverallQty || 0) + '#' + JSON.stringify(slabCity);
++function linkCityLabel(){ return slabCity === '__ALL__' ? 'All Cities' : (Array.isArray(slabCity) ? (slabCity.length > 3 ? slabCity.length + ' cities' : slabCity.join(' + ')) : String(slabCity)); }
++const LINK_OPTS = { cb: ['Added as the partner', 'Picked on its own (partner also in the list)', 'Not in a couple band'], st: ['Added for the set', 'Picked on its own (set also in the list)', 'Not in a set'] };
++const coupleStateOf = it => it.coupleAdded ? LINK_OPTS.cb[0] : it.couple ? LINK_OPTS.cb[1] : LINK_OPTS.cb[2];
++const setStateOf = it => it.setAdded ? LINK_OPTS.st[0] : it.setWith ? LINK_OPTS.st[1] : LINK_OPTS.st[2];
++// text of the "Added Because Of" column
++function linkViaText(it){
++  const a = [];
++  if (it.coupleAdded) a.push('Couple band partner of ' + it.couple); else if (it.couple) a.push('In a couple band with ' + it.couple);
++  if (it.setAdded) a.push('Set partner of ' + it.setWith); else if (it.setWith) a.push('In a set with ' + it.setWith);
++  return a.join(' · ');
++}
++function normStyleCode(tok){
++  const raw = String(tok || '').trim();
++  if (!raw) return '';
++  if (typeof skuByCode !== 'undefined' && skuByCode && skuByCode.has(raw)) { const st = skuByCode.get(raw)[SKU_F.STYLE]; if (st && st !== 'Not Available') return String(st).toUpperCase(); }
++  let t = raw.toUpperCase().replace(/^LJ-/, '');
++  if (t.includes('-')) t = t.split('-')[0];
++  return t;
++}
++function parseCoupleText(text){
++  const pairs = [], bad = [], seen = new Set();
++  String(text || '').split(/\r?\n/).forEach(line => {
++    const t = line.trim();
++    if (!t) return;
++    const tok = t.split(/[\s,;+&]+/).filter(Boolean).map(normStyleCode);
++    if (tok.length !== 2 || tok.some(c => !/^[A-Z0-9\/_.]{1,40}$/.test(c)) || tok[0] === tok[1] || seen.has(tok[0]) || seen.has(tok[1])) { bad.push(t); return; }
++    seen.add(tok[0]); seen.add(tok[1]);
++    pairs.push(tok);
++  });
++  return { pairs, bad };
++}
++function parseSetText(text){
++  const sets = [], bad = [], seen = new Set();
++  String(text || '').split(/\r?\n/).forEach(line => {
++    const t = line.trim();
++    if (!t) return;
++    const tok = t.split(/[\s,;+&]+/).filter(Boolean).map(normStyleCode);
++    if (tok.length < 2 || tok.length > 6 || tok.some(c => !/^[A-Z0-9\/_.]{1,40}$/.test(c)) || new Set(tok).size !== tok.length || tok.some(c => seen.has(c))) { bad.push(t); return; }
++    tok.forEach(c => seen.add(c));
++    sets.push(tok);
++  });
++  return { sets, bad };
++}
++let linkStyleMap = null;
++// the SKU catalog is loaded when the SKU Lists tab is first opened; until then no style can be checked against it
++const catalogLoaded = () => typeof skuRows !== 'undefined' && !!skuRows;
++function rowsOfStyleAll(code){
++  if (!catalogLoaded()) return [];
++  if (!linkStyleMap) { linkStyleMap = new Map(); window.__allSkuRows().forEach(r => { const k = String(r[SKU_F.STYLE]).toUpperCase(); let a = linkStyleMap.get(k); if (!a) linkStyleMap.set(k, a = []); a.push(r); }); }
++  return linkStyleMap.get(String(code).toUpperCase()) || [];
++}
++const linkReady = () => !!(lastLinked && lastLinkedKey === linkKey() && genPickListRows.length);
++function renderCoupleCard(){
++  const el = document.getElementById('coupleTable');
++  if (!el || (linkEdit && linkEdit.key === 'couple')) return;
++  const pairs = PLAN.couplePairs || [];
++  const disp = document.getElementById('coupleDisplay');
++  const ready = linkReady();
++  if (disp) disp.textContent = fmt(pairs.length) + ' pairs' + (ready ? ' · ' + fmt(genPickListRows.filter(x => x.coupleAdded).length) + ' SKUs added as the partner in this list' : '');
++  if (!pairs.length) { el.innerHTML = '<tbody><tr><td style="text-align:left">No couple band pairs yet. An admin can add them with the Edit button on this card.</td></tr></tbody>'; return; }
++  const head = '<thead><tr><th>Style 1</th><th>Style 2</th><th>SKU in the pick list (style 1)</th><th>SKU in the pick list (style 2)</th><th>Status for ' + escapeHtml(linkCityLabel()) + '</th></tr></thead>';
++  const find = code => genPickListRows.find(x => String(x.row[SKU_F.STYLE]).toUpperCase() === String(code).toUpperCase());
++  const body = pairs.map(p => {
++    let a = '…', b = '…', st = ready ? '' : (catalogLoaded() ? 'refreshing… (open SKU Lists to refresh after a quantity change)' : 'Open the SKU Lists tab once to see the status');
++    if (ready) {
++      const xa = find(p[0]), xb = find(p[1]);
++      a = xa ? xa.row[SKU_F.SKU] : '—'; b = xb ? xb.row[SKU_F.SKU] : '—';
++      const miss = lastLinked.couple.missing.find(m => (m.style === p[0] && m.mate === p[1]) || (m.style === p[1] && m.mate === p[0]));
++      const gold = code => rowsOfStyleAll(code).some(r => PLAN_KARATS.includes(r[SKU_F.KARAT]));
++      if (xa && xb) st = (xa.coupleAdded || xb.coupleAdded) ? 'Both in the list (' + (xa.coupleAdded ? p[0] : p[1]) + ' added as the partner)' : 'Both in the list';
++      else if (miss) st = 'Partner could not be added: ' + miss.why;
++      else if (!rowsOfStyleAll(p[0]).length || !rowsOfStyleAll(p[1]).length) st = 'Style not found in the SKU catalog';
++      else if (!gold(p[0]) || !gold(p[1])) st = 'Not gold (platinum): outside the 9 / 14 / 18KT plan, never in the pick list';
++      else st = 'Neither style is in this list';
++    }
++    return `<tr><td style="font-weight:600">${escapeHtml(p[0])}</td><td style="font-weight:600">${escapeHtml(p[1])}</td><td style="text-align:left">${escapeHtml(a)}</td><td style="text-align:left">${escapeHtml(b)}</td><td style="text-align:left">${escapeHtml(st)}</td></tr>`;
++  }).join('');
++  el.innerHTML = head + '<tbody>' + body + '</tbody>';
++}
++function renderSetsCard(){
++  const el = document.getElementById('setsTable');
++  if (!el || (linkEdit && linkEdit.key === 'sets')) return;
++  const sets = PLAN.productSets || [];
++  const disp = document.getElementById('setsDisplay');
++  const ready = linkReady();
++  const nSt = Math.max(2, ...sets.map(x => x.length));
++  const head = '<thead><tr>' + Array.from({ length: nSt }, (_, j) => '<th>Style ' + (j + 1) + '</th>').join('') + '<th>In the pick list</th><th>SKUs in the pick list</th><th>Status for ' + escapeHtml(linkCityLabel()) + '</th></tr></thead>';
++  if (!sets.length) { if (disp) disp.textContent = '0 sets'; el.innerHTML = '<tbody><tr><td style="text-align:left">No sets yet. An admin can add them with the Edit button on this card.</td></tr></tbody>'; return; }
++  if (!ready) { if (disp) disp.textContent = fmt(sets.length) + ' sets'; const rows0 = sets.map(st => `<tr>${Array.from({ length: nSt }, (_, j) => '<td style="font-weight:600">' + escapeHtml(st[j] || '') + '</td>').join('')}<td></td><td></td><td style="text-align:left">${catalogLoaded() ? 'refreshing… (open SKU Lists to refresh after a quantity change)' : 'Open the SKU Lists tab once to see the status'}</td></tr>`).join('');
++    el.innerHTML = head + '<tbody>' + rows0 + '</tbody>'; return; }
++  const byStyle = new Map();
++  genPickListRows.forEach(x => { const k = String(x.row[SKU_F.STYLE]).toUpperCase(); if (!byStyle.has(k)) byStyle.set(k, x); });
++  let inList = 0, complete = 0, addedN = 0;
++  const rows = sets.map((st, i) => {
++    const have = st.map(c => byStyle.get(String(c).toUpperCase()) || null), k = have.filter(Boolean).length;
++    const added = have.filter(x => x && x.setAdded).length;
++    let status, order;
++    if (k === 0) { status = 'No style of this set is in this list'; order = 3; }
++    else if (k === st.length) { status = 'Complete' + (added ? ' (' + added + ' added for the set)' : ''); order = 1; complete++; }
++    else {
++      const why = st.filter((c, j) => !have[j]).map(c => { const m = lastLinked.sets.missing.find(x => x.mate === String(c).toUpperCase()); return c + ': ' + (m ? m.why : 'not added'); });
++      status = 'Not complete. ' + why.join('; '); order = 0;
++    }
++    if (k) inList++;
++    addedN += added;
++    return { i, order, html: `<tr>${Array.from({ length: nSt }, (_, j) => '<td style="font-weight:600">' + escapeHtml(st[j] || '') + '</td>').join('')}<td>${k} of ${st.length}</td><td style="text-align:left">${escapeHtml(have.filter(Boolean).map(x => x.row[SKU_F.SKU]).join(', ') || '—')}</td><td style="text-align:left${order === 0 ? '; color:#C62828' : ''}">${escapeHtml(status)}</td></tr>` };
++  });
++  rows.sort((a, b) => (a.order - b.order) || (a.i - b.i));   // sets that are in the list first
++  if (disp) disp.textContent = fmt(sets.length) + ' sets · ' + fmt(inList) + ' in this pick list (' + fmt(complete) + ' complete) · ' + fmt(addedN) + ' SKUs added for sets';
++  el.innerHTML = head + '<tbody>' + rows.map(r => r.html).join('') + '</tbody>';
++}
++// one line above the SKU list: how many SKUs came in because of couple bands and sets
++function renderLinkNote(){
++  const el = document.getElementById('genPickLinkNote');
++  if (!el) return;
++  const rows = genPickListRows;
++  const n = f => fmt(rows.filter(f).length);
++  el.innerHTML = `<b>Couple bands:</b> ${n(x => x.coupleAdded)} SKUs added as the partner (${n(x => !!x.couple)} SKUs of the list belong to a couple band). &nbsp; <b>Sets:</b> ${n(x => x.setAdded)} SKUs added for a set (${n(x => !!x.setWith)} SKUs of the list belong to a set). Use the <i>Couple Band</i> and <i>Set</i> filters, or the <i>Added Because Of</i> column, to see them.`;
++}
++// ---- Import: an Excel / CSV that only has the style codes (SKU codes with LJ- work too) ----
++const STYLE_HEAD_RE = /^(style|sku|set|couple|pairs?|pieces?|earrings?|pendants?|rings?|bracelets?|status|in the pick|size|category|karat|price|score|lifetime|#|no\b|sr\b)/i;
++const styleLike = v => { const t = String(v === null || v === undefined ? '' : v).trim(); return t.length > 0 && t.length <= 40 && /^[A-Za-z0-9][A-Za-z0-9\-\/_.]*$/.test(t) && /\d/.test(t); };
++function styleSheetToText(key, rows, errs){
++  const out = [];
++  rows.forEach(r => {
++    const cells = r.map(c => String(c === null || c === undefined ? '' : c).trim());
++    if (cells.every(c => c === '' || !/\d/.test(c) || STYLE_HEAD_RE.test(c))) return;   // heading rows ("SET", "Earrings  Pendant", "Style 1  Style 2 ...") are skipped
++    const shown = cells.filter(Boolean).join(' ');
++    const st = [];
++    for (const c of cells) { if (c === '') continue; if (!styleLike(c) || (key === 'couple' && st.length === 2)) break; st.push(c); }   // styles first; the first cell that is not a style ends the row
++    if (st.length < 2) { errs.push((key === 'couple' ? 'a couple band row needs 2 styles: ' : 'a set needs 2 or more styles: ') + shown); return; }
++    out.push(st.join(' '));
++  });
++  return out.join('\n');
++}
++let linkXlsxPromise = null;
++function loadLinkXlsx(){
++  if (window.XLSX) return Promise.resolve(window.XLSX);
++  return linkXlsxPromise = linkXlsxPromise || new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = () => ok(window.XLSX); sc.onerror = () => { linkXlsxPromise = null; no(new Error('could not load the Excel library')); }; document.head.appendChild(sc); });
++}
++async function importLinkFile(key, file){
++  try {
++    const X = await loadLinkXlsx();
++    const wb = X.read(await file.arrayBuffer(), { type: 'array' });
++    const rows = X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }).filter(r => r && r.some(c => String(c === null || c === undefined ? '' : c).trim() !== ''));
++    const errs = [];
++    const text = styleSheetToText(key, rows, errs);
++    if (linkEdit && linkEdit.key !== key) cancelLink();
++    startLinkEdit(key, text);
++    const bar = document.querySelector('.lk-bar .lk-msg');
++    if (bar) {
++      if (errs.length) { bar.style.color = '#C62828'; bar.textContent = 'Imported with problems (' + errs.slice(0, 4).join('; ') + (errs.length > 4 ? ' …' : '') + '). Check the list before saving.'; }
++      else { const c = checkLink(); if (c && c.ok) { bar.style.color = '#2E7D32'; bar.textContent = 'Imported from ' + file.name + ' (it replaces the list shown). Check the list, then press Save for everyone to apply it. ' + (c.msg || ''); } }
++    }
++  } catch (e) { alert('Could not read that file: ' + e.message); }
++}
++// ---- Edit (admin only): one style / pair / set per line ----
++const linkCardOf = key => document.getElementById(key === 'couple' ? 'coupleCard' : 'setsCard');
++const linkTableOf = key => document.getElementById(key === 'couple' ? 'coupleTable' : 'setsTable');
++const linkText = key => key === 'couple' ? (PLAN.couplePairs || []).map(p => p.join(' ')).join('\n') : (PLAN.productSets || []).map(p => p.join(' ')).join('\n');
++function startLinkEdit(key, text){
++  if (linkEdit && linkEdit.key !== key) cancelLink();
++  linkEdit = { key, text: text !== undefined ? text : linkText(key) };
++  const el = linkTableOf(key);
++  el.innerHTML = '<tbody><tr><td style="text-align:left"><div class="card-note" style="margin-bottom:8px">' + (key === 'couple'
++    ? 'One pair per line: the two style codes with a space or a comma between them (for example <b>MR0890 R00890</b>). A full SKU also works: its style is used. A style can be in one pair only.'
++    : 'One set per line: the style codes of the set (2 to 6) with a space or a comma between them (for example <b>PE0277 PD0277 PR0277 PB0277</b>). A full SKU also works: its style is used. A style can be in one set only.')
++    + '</div><textarea id="lkText" style="width:100%;min-height:' + (key === 'couple' ? 220 : 320) + 'px;font:inherit;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink)"></textarea></td></tr></tbody>';
++  const ta = document.getElementById('lkText');
++  ta.value = linkEdit.text;
++  ta.oninput = () => { linkEdit.text = ta.value; checkLink(); };
++  refreshLinkedUi();
++  checkLink();
++}
++// checks the text like the server does; returns { ok, msg, payload }
++function checkLink(){
++  if (!linkEdit) return null;
++  const key = linkEdit.key;
++  const bar = document.querySelector('.lk-bar');
++  let ok = true, msg = '';
++  let pairs = PLAN.couplePairs || [], sets = PLAN.productSets || [];
++  if (key === 'couple') {
++    const r = parseCoupleText(linkEdit.text);
++    if (r.bad.length) { ok = false; msg = 'Cannot read: ' + r.bad.slice(0, 3).join(' | ') + (r.bad.length > 3 ? ' …' : ''); }
++    else if (r.pairs.length > 200) { ok = false; msg = 'At most 200 pairs.'; }
++    else { const unk = !catalogLoaded() ? [] : r.pairs.flat().filter(c => !rowsOfStyleAll(c).length); msg = unk.length ? 'Not in the SKU catalog (saved, but they cannot be picked): ' + unk.slice(0, 5).join(', ') + (unk.length > 5 ? ' …' : '') : r.pairs.length + ' pairs.'; }
++    pairs = r.pairs;
++  } else {
++    const r = parseSetText(linkEdit.text);
++    if (r.bad.length) { ok = false; msg = 'Cannot read: ' + r.bad.slice(0, 3).join(' | ') + (r.bad.length > 3 ? ' …' : ''); }
++    else if (r.sets.length > 500) { ok = false; msg = 'At most 500 sets.'; }
++    else { const unk = !catalogLoaded() ? [] : r.sets.flat().filter(c => !rowsOfStyleAll(c).length); msg = unk.length ? unk.length + ' styles are not in the SKU catalog (saved, but they cannot be picked): ' + unk.slice(0, 5).join(', ') + (unk.length > 5 ? ' …' : '') : r.sets.length + ' sets.'; }
++    sets = r.sets;
++  }
++  if (bar) { const m = bar.querySelector('.lk-msg'), s = bar.querySelector('.lk-save'); m.textContent = msg; m.style.color = ok ? '' : '#C62828'; s.disabled = !ok; s.style.opacity = ok ? '1' : '.5'; }
++  return { ok, msg, payload: { couplePairs: pairs, productSets: sets } };
++}
++async function saveLink(){
++  const c = checkLink();
++  if (!c || !c.ok) return;
++  const bar = document.querySelector('.lk-bar'), m = bar.querySelector('.lk-msg');
++  m.style.color = ''; m.textContent = 'Saving…';
++  try {
++    const r = await fetch('/api/admin/linked', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c.payload) });
++    const j = await r.json();
++    if (!r.ok) throw new Error(j.error || r.status);
++    m.style.color = '#2E7D32'; m.textContent = 'Saved. Reloading with the new list…';
++    setTimeout(() => location.reload(), 600);
++  } catch (e) { m.style.color = '#C62828'; m.textContent = 'Could not save: ' + e.message; }
++}
++function cancelLink(){ linkEdit = null; renderCoupleCard(); renderSetsCard(); refreshLinkedUi(); }
++// the Edit / Import buttons (admin only) and the Save / Cancel bar of the card being edited
++function refreshLinkedUi(){
++  ['couple', 'sets'].forEach(key => {
++    const card = linkCardOf(key), el = linkTableOf(key);
++    if (!card || !el) return;
++    const head = card.querySelector('.card-head');
++    let btn = card.querySelector('.lk-edit');
++    if (!btn) {
++      btn = document.createElement('button');
++      btn.type = 'button'; btn.className = 'btn-export lk-edit'; btn.style.cssText = 'margin-left:auto; padding:6px 12px; font-size:12.5px;'; btn.textContent = '✏️ Edit';
++      btn.title = 'Admin only: change this list for every user';
++      btn.onclick = () => startLinkEdit(key);
++      head.appendChild(btn);
++    }
++    btn.style.display = (isAdminUser && !(linkEdit && linkEdit.key === key)) ? '' : 'none';
++    let io = card.querySelector('.lk-io');
++    if (!io) {
++      let row = card.querySelector('.export-row');
++      if (!row) { row = document.createElement('div'); row.className = 'export-row'; row.style.cssText = 'display:flex; justify-content:flex-end; margin:0 0 8px;'; el.closest('.table-scroll').parentNode.insertBefore(row, el.closest('.table-scroll')); }
++      row.style.gap = '8px'; row.style.flexWrap = 'wrap';
++      io = document.createElement('span');
++      io.className = 'lk-io'; io.style.cssText = 'display:inline-flex; gap:8px;';
++      io.innerHTML = '<button type="button" class="lk-btn lk-imp" title="Admin only: upload an Excel or CSV that only has the style codes. The list opens for checking; Save for everyone applies it.">&#8679; Import styles (Excel / CSV)</button><input type="file" accept=".xlsx,.xls,.csv" style="display:none">';
++      const fi = io.querySelector('input');
++      io.querySelector('.lk-imp').onclick = () => { fi.value = ''; fi.click(); };
++      fi.onchange = () => { if (fi.files && fi.files[0]) importLinkFile(key, fi.files[0]); };
++      row.insertBefore(io, row.firstChild);
++    }
++    io.style.display = isAdminUser ? 'inline-flex' : 'none';
++    let bar = card.querySelector('.lk-bar');
++    if (linkEdit && linkEdit.key === key) {
++      if (!bar) {
++        bar = document.createElement('div');
++        bar.className = 'lk-bar'; bar.style.cssText = 'display:flex; gap:10px; align-items:center; flex-wrap:wrap;';
++        bar.innerHTML = '<button type="button" class="btn-export lk-save">Save for everyone</button><button type="button" class="lk-btn lk-cancel">Cancel</button><span class="lk-msg card-note"></span>';
++        bar.querySelector('.lk-save').onclick = saveLink;
++        bar.querySelector('.lk-cancel').onclick = cancelLink;
++        card.appendChild(bar);
++      }
++    } else if (bar) bar.remove();
++  });
++}
++
+ // ===== Store Comparison tab =====
+ // Plan (Karat Allocator targets) vs the pieces physically in each store
+ // (ds_imputed_reporting.Live_inventory, served live by /api/store-inventory).
+@@ -6738,6 +7167,7 @@
+       me = await r.json();
+       if (!me.signedIn) return;
+       nav.style.display = 'flex'; who.textContent = me.email; btn.style.display = me.isAdmin ? '' : 'none'; document.getElementById('editPlanBtn').style.display = me.isAdmin ? '' : 'none';
++      isAdminUser = !!me.isAdmin; refreshLinkedUi();
+     } catch (e) { /* offline or local dev: no sign-in bar */ }
+   }
+   loadMe();
+@@ -6749,6 +7179,9 @@
+ renderSlab();
+ loadProductTags();
+ renderLogicStoreCity();
++renderCoupleCard();
++renderSetsCard();
++refreshLinkedUi();
+ </script>
+ <style>
+   .ai-fab{ position:fixed; right:20px; bottom:20px; z-index:900; background:var(--ink); color:#fff; border:0; border-radius:999px; padding:12px 18px; font-size:14px; font-weight:600; font-family:inherit; cursor:pointer; box-shadow:0 8px 24px -8px rgba(33,28,21,0.5); display:flex; gap:8px; align-items:center; }
+--- a/server.js
++++ b/server.js
+@@ -288,11 +288,47 @@
+   } catch (e) { res.status(502).json({ error: e.message }); }
+ });
+ app.get("/api/admin/plan", requireAdmin, async (req, res) => { res.set("Cache-Control", "no-store"); res.json({ plan: await loadPlan(true) }); });
++// Couple bands ([[A, B], ...]) and sets ([[A, B, C, ...], ...], 2 to 6 styles): lists of style codes; a style can be in one pair / one set only.
++function validateStyleLists(b) {
++  const lists = (key, min, max, maxN, what) => {
++    const inn = (b && b[key]) || [], seen = new Set(), out = [];
++    if (!Array.isArray(inn) || inn.length > maxN) throw new Error("at most " + maxN + " " + what);
++    for (const p of inn) {
++      if (!Array.isArray(p) || p.length < min || p.length > max) throw new Error("every " + what.replace(/s$/, "") + " needs " + (min === max ? "exactly " + min : min + " to " + max) + " styles");
++      const row = p.map(x => String(x).trim().toUpperCase());
++      for (const code of row) {
++        if (!/^[A-Z0-9\/_.]{1,40}$/.test(code)) throw new Error("not a valid style code: " + code.slice(0, 40));
++        if (seen.has(code)) throw new Error("style " + code + " is in more than one " + what.replace(/s$/, ""));
++        seen.add(code);
++      }
++      out.push(row);
++    }
++    return out;
++  };
++  return { couplePairs: lists("couplePairs", 2, 2, 200, "couple band pairs"), productSets: lists("productSets", 2, 6, 500, "sets") };
++}
++app.put("/api/admin/linked", requireAdmin, express.json({ limit: "200kb" }), async (req, res) => {
++  try {
++    const lists = validateStyleLists(req.body);
++    const prev = (await loadPlan(true)) || {};
++    const plan = Object.assign({}, prev, lists, { updatedBy: req.user.email, updatedAt: new Date().toISOString() });
++    const r = await fetch(PLAN_DOC, { method: "PATCH", headers: await fsHeaders(), body: JSON.stringify({ fields: { json: { stringValue: JSON.stringify(plan) } } }), signal: AbortSignal.timeout(8000) });
++    if (!r.ok) throw new Error("could not save (" + r.status + ")");
++    planCache = { v: plan, at: Date.now() };
++    res.json({ ok: true });
++  } catch (e) { res.status(400).json({ error: e.message }); }
++});
+ app.put("/api/admin/plan", requireAdmin, express.json({ limit: "20kb" }), async (req, res) => {
+   try {
+     const reset = req.body && req.body.reset === true;
+     const plan = reset ? null : validatePlan(req.body);
+-    if (plan) { plan.updatedBy = req.user.email; plan.updatedAt = new Date().toISOString(); }
++    if (plan) {
++      // the Edit plan window does not know the couple band / set lists: keep the saved ones
++      const prev = await loadPlan(true).catch(() => null);
++      if (prev && Array.isArray(prev.couplePairs)) plan.couplePairs = prev.couplePairs;
++      if (prev && Array.isArray(prev.productSets)) plan.productSets = prev.productSets;
++      plan.updatedBy = req.user.email; plan.updatedAt = new Date().toISOString();
++    }
+     const r = await fetch(PLAN_DOC, { method: "PATCH", headers: await fsHeaders(), body: JSON.stringify({ fields: { json: { stringValue: JSON.stringify(plan) } } }), signal: AbortSignal.timeout(8000) });
+     if (!r.ok) throw new Error("could not save (" + r.status + ")");
+     planCache = { v: plan, at: Date.now() };

@@ -1,0 +1,19 @@
+{
+  "totalSkus": 105401,
+  "dataQuality": {
+    "totalSkus": 105401,
+    "missingCategory": 0,
+    "missingSubCategory": 0,
+    "missingKarat": 501,
+    "missingPrice": 100143,
+    "missingCollection": 84732,
+    "missingRingSize": 45884,
+    "missingBraceletSize": 3202,
+    "missingBestseller": 104811,
+    "zeroStoreAvailability": 104449,
+    "zeroRecordedQty": 104449,
+    "duplicateSkuCount": 0,
+    "missingStyleCode": 1443
+  },
+  "generatedNote": "Quantity and Store Availability both come from ds_imputed_reporting.Live_inventory, a physical stocktake snapshot (one row per piece actually on hand), counted per exact SKU per store (PN1, PV1, LPN, N18, BO1, HWI Ventures, MAL Malleshwaram). HO/warehouse stock and the Repair location are excluded. Refreshed 2026-11-12."
+}
