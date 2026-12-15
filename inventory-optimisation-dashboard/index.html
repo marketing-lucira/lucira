@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Store Inventory Optimisation Dashboard</title>
+<style>
+:root{--brand:#A05A64;--dark:#5b3a3f;--cream:#faf6f2;--ink:#2b2326;--mut:#7d7175;--line:#ece2dc;--red:#c94a45;--redbg:#fbe3e1;--grn:#2f8a5c;--grnbg:#e0f2e7;--amb:#b97a12;--ambbg:#fbefd6;--blu:#3a76b5;--blubg:#dceaf7}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 "Segoe UI",system-ui,Arial,sans-serif;background:var(--cream);color:var(--ink)}
+header{background:linear-gradient(90deg,var(--dark),var(--brand));color:#fff;padding:12px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}header .sub{font-size:11px;opacity:.85}
+header .f{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header label{font-size:11px;opacity:.9}
+select,input{font:inherit;padding:4px 6px;border:1px solid #d8ccc6;border-radius:5px;background:#fff;color:var(--ink)}
+nav{background:#fff;border-bottom:1px solid var(--line);padding:0 18px;display:flex;gap:2px;flex-wrap:wrap}
+nav button{border:0;background:none;padding:11px 12px;font:inherit;color:var(--mut);cursor:pointer;border-bottom:2px solid transparent}
+nav button.on{color:var(--dark);font-weight:600;border-bottom-color:var(--brand)}
+main{padding:16px 22px 40px;max-width:1500px;margin:auto}
+.banner{background:var(--ambbg);border-left:4px solid var(--amb);padding:7px 12px;border-radius:5px;margin-bottom:12px;font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.card,.panel{background:#fff;border:1px solid var(--line);border-radius:8px;padding:11px 14px}
+.card .k{font-size:11px;color:var(--mut)}.card .v{font-size:22px;font-weight:600;margin:2px 0}.card .s{font-size:11px;color:var(--mut)}
+.panel{margin-bottom:12px}.panel h3{margin:0 0 8px;font-size:13px;color:var(--dark)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid2>.panel{margin-bottom:0}
+.g3{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+@media(max-width:1000px){.grid2,.g3{grid-template-columns:1fr}}
+table.t{width:100%;border-collapse:collapse}
+.t th{background:#f4ece8;color:var(--dark);text-align:left;font-weight:600;padding:6px 8px;font-size:12px;position:sticky;top:0}
+.t td{padding:5px 8px;border-bottom:1px solid #f2ebe7}.t .n{text-align:right}.t tr.tot td{font-weight:600;background:#faf5f2}
+.scroll{max-height:440px;overflow:auto}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.Excess{background:var(--redbg);color:var(--red)}.Balanced{background:var(--grnbg);color:var(--grn)}.Low{background:var(--ambbg);color:var(--amb)}
+.neg{color:var(--amb);font-weight:600}.red{color:var(--red)}.grn{color:var(--grn)}
+.msg{padding:8px 12px;border-radius:6px;margin-top:8px;font-weight:600}
+.msg.amber{background:var(--ambbg);color:var(--amb)}.msg.red{background:var(--redbg);color:var(--red)}.msg.green{background:var(--grnbg);color:var(--grn)}
+.btn{border:1px solid var(--brand);background:var(--brand);color:#fff;padding:5px 12px;border-radius:5px;cursor:pointer;font:inherit}
+.btn.o{background:#fff;color:var(--brand)}.btn:disabled{opacity:.5;cursor:default}
+.grp{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:6px 0;cursor:pointer}
+.grp.on{background:#f6ecee;border-color:var(--brand)}
+.hb{display:grid;grid-template-columns:130px 1fr 150px;align-items:center;gap:8px;margin:5px 0;font-size:12px}
+.hb .tr{background:#f3eeeb;height:14px;border-radius:3px;position:relative}.hb .bar{height:14px;border-radius:3px}
+.hb .mk{position:absolute;top:-3px;width:2px;height:20px;background:var(--ink)}
+.split{display:flex;height:16px;border-radius:3px;overflow:hidden;font-size:10px;color:#fff}
+.split div{display:flex;align-items:center;justify-content:center}
+.chart{width:100%;height:auto}.chart .ax{font-size:10px;fill:#8a7e82}.chart .vl{font-size:9px;fill:#5b3a3f}
+.hm td{text-align:center}.hm .c{border-radius:4px;padding:4px}.hm small{display:block;color:var(--mut);font-size:10px}
+.flag{background:var(--ambbg);color:var(--amb);font-size:10px;padding:1px 6px;border-radius:8px}
+tr.dim td{color:#aaa}
+.note{font-size:11px;color:var(--mut);margin-top:6px}
+.empty{padding:30px;text-align:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Store Inventory Optimisation Dashboard</h1><div class="sub">Purchased stock at cost · HO excluded · logic: Gemba Concepts spec v3 (12 Dec 2026)</div></div>
+  <div class="f">
+    <label>Store</label><select id="fStore"></select>
+    <label>Month</label><select id="fMonth"></select>
+    <label>Category</label><select id="fCat"></select>
+  </div>
+</header>
+<nav id="tabs"></nav>
+<main>
+  <div class="banner" id="banner">Loading live data from BigQuery…</div>
+  <div id="main"></div>
+</main>
+<script>
+// ---------- helpers ----------
+let TODAY=new Date(), DAY=864e5;
+const sum=(a,f)=>a.reduce((s,x)=>s+(typeof f==='function'?f(x):x[f]),0);
+function cr(v){const s=v<0?'−':'';v=Math.abs(v);return s+(v>=1e7?'₹'+(v/1e7).toFixed(2)+' Cr':v>=1e5?'₹'+(v/1e5).toFixed(1)+' L':'₹'+Math.round(v).toLocaleString('en-IN'))}
+const pct=(x,d=0)=>(x>0?'+':'')+(x*100).toFixed(d)+'%';
+const sg=x=>(x>0?'+':'')+x;
+const age=p=>Math.floor((TODAY-p.recv)/DAY);
+function lr(weights,total){const t=sum(weights,x=>x);if(!t||!total)return weights.map(()=>0);const raw=weights.map(w=>w*total/t);const fl=raw.map(Math.floor);let rem=total-sum(fl,x=>x);raw.map((r,i)=>[r-fl[i],i]).sort((a,b)=>b[0]-a[0]).slice(0,rem).forEach(([,i])=>fl[i]++);return fl}
+function csv(name,rows){const s=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download=name;a.click()}
+
+// ---------- master data ----------
+const CATS=['Rings','Earrings','Pendants','Bracelets','Necklaces','Others'];
+const CC={Rings:'R',Earrings:'E',Pendants:'P',Bracelets:'B',Necklaces:'N',Others:'O'};
+const DEFPROV={Rings:20,Earrings:30,Pendants:20,Bracelets:15,Necklaces:10,Others:5};
+const S={itr:1,minPcs:400,maxBand:450,tol:10,cons:20,merch:10,sellMonths:6,mixTol:5,provMonths:3,freshDays:30};
+const PROV={};
+const PROVLOG=[];
+
+// ---------- live data (from /api/data) ----------
+let MONTHS=[],MEOM=[],STORES=[],SALES=[],PIECES=[],BYTAG={},CLOSE={},COGSM={},CNT={},FIRSTM={},ASOF='';
+const NAME={HO:'Head Office'},DES_SKU=new Map();
+const SNAMES={BO1:'Borivali',FCS:'Chembur',FHY:'Somajiguda',HSR:'HSR Layout',KON:'Kondapur',LPN:'Lajpat Nagar',MAL:'Malleshwaram',N18:'Noida',PN1:'Pune',PV1:'Paschim Vihar'};
+const SNOTE={FCS:'CS1 sales merged',KON:'FKO + KON combined',N18:'Includes Wave Noida'};
+const skuOf=(des,size)=>DES_SKU.get(des+'|'+(size||''))||DES_SKU.get(des)||des;
+const key=x=>x.sized?x.des+'|'+x.size:x.des; // rings & bangles: size must match
+function loadData(D){
+  ASOF=D.asof;TODAY=new Date(D.today+'T12:00:00');
+  const last=new Date(TODAY.getFullYear(),TODAY.getMonth(),0); // last complete month
+  for(let m=0;m<24;m++){const d=new Date(last.getFullYear(),last.getMonth()-23+m,1);MONTHS.push(d.toLocaleString('en',{month:'short'})+'-'+String(d.getFullYear()).slice(2));MEOM.push(new Date(d.getFullYear(),d.getMonth()+1,0,23,59))}
+  const mIdx=dt=>(dt.getFullYear()-MEOM[0].getFullYear())*12+dt.getMonth()-MEOM[0].getMonth();
+  PIECES=D.pieces.map(r=>({st:r[0],tag:r[1],sku:r[2],des:r[3],cat:r[4],size:r[5],sized:!!r[6],cost:+r[7]||0,recv:new Date(r[8]+'T00:00:00'),type:r[9]||'',status:'available'}));
+  SALES=D.sales.map(r=>{const dt=new Date(r[1]+'T12:00:00');return{st:r[0],dt,m:mIdx(dt),des:r[2],cat:r[3],size:r[4],sized:!!r[5],cost:+r[6]||0,qty:+r[7],sku:r[8]}});
+  [...PIECES,...SALES].forEach(x=>{DES_SKU.set(x.des+'|'+(x.size||''),x.sku);if(!DES_SKU.has(x.des))DES_SKU.set(x.des,x.sku)});
+  STORES=[...new Set(PIECES.map(p=>p.st))].filter(s=>s!=='HO').sort().map(c=>[c,SNAMES[c]||c,SNOTE[c]||'']);
+  STORES.forEach(([c,n])=>NAME[c]=n);
+  BYTAG=Object.fromEntries(PIECES.map(p=>[p.tag,p]));
+  STORES.forEach(([st])=>{COGSM[st]=new Array(24).fill(0);CNT[st]=[...Array(24)].map(()=>Object.fromEntries(CATS.map(c=>[c,0])));CLOSE[st]=new Array(25).fill(0)});
+  SALES=SALES.filter(x=>COGSM[x.st]);
+  SALES.forEach(x=>{if(x.m<0||x.m>23)return;COGSM[x.st][x.m]+=x.cost*x.qty;CNT[x.st][x.m][x.cat]+=x.qty});
+  // month-end closing (PDF note): purchased pieces in store now that were received by month end + cost of net sales after month end
+  const ends=[new Date(MEOM[0].getFullYear(),MEOM[0].getMonth(),0,23,59),...MEOM];
+  STORES.forEach(([st])=>{const ps=PIECES.filter(p=>p.st===st&&p.type==='purchased'),ss=SALES.filter(x=>x.st===st);
+    ends.forEach((e,i)=>{CLOSE[st][i]=Math.max(0,sum(ps,p=>p.recv<=e?p.cost:0)+sum(ss,x=>x.dt>e?x.cost*x.qty:0))});
+    const f=COGSM[st].findIndex(v=>v>0);FIRSTM[st]=f<0?23:f});
+  // default provision = store's sales mix of the last 12 months (falls back to spec values below 30 pieces)
+  STORES.forEach(([st])=>{const c=Object.fromEntries(CATS.map(k=>[k,0]));let t=0;for(let m=12;m<24;m++)CATS.forEach(k=>{c[k]+=CNT[st][m][k];t+=CNT[st][m][k]});
+    if(t<30){PROV[st]={...DEFPROV};return}const a=lr(CATS.map(k=>Math.max(0,c[k])),100);PROV[st]=Object.fromEntries(CATS.map((k,i)=>[k,a[i]]))});
+}
+const close=(st,m)=>CLOSE[st][m+1];
+const rangeSum=(a,m0,m1)=>{let s=0;for(let m=m0;m<=m1;m++)s+=a[m]||0;return s};
+// stores with less than 12 months of history: COGS is annualised from the months available
+const win=(st,m)=>{const f=Math.max(m-11,FIRSTM[st]);return f>m?null:f};
+const monthsUsed=(st,m)=>{const f=win(st,m);return f==null?0:m-f+1};
+function c12(st,m){const f=win(st,m);return f==null?0:rangeSum(COGSM[st],f,m)*12/(m-f+1)}
+function avgClose(st,m){const f=win(st,m);if(f==null)return 0;let k=0,n=0;for(let j=Math.max(f-1,FIRSTM[st]);j<=m;j++){k+=close(st,j);n++}return k/n}
+function itr12(st,m){const ss=st?[st]:STORES.map(s=>s[0]);if(st&&win(st,m)==null)return null;const a=sum(ss,s=>avgClose(s,m));return a?sum(ss,s=>c12(s,m))/a:null}
+function itrM(st,m){const ss=st?[st]:STORES.map(s=>s[0]);let c=0,a=0;ss.forEach(s=>{if(m<FIRSTM[s])return;c+=COGSM[s][m];a+=m>FIRSTM[s]?(close(s,m-1)+close(s,m))/2:close(s,m)});return a?c/a:0}
+
+// ---------- state ----------
+const state={tab:0,store:'BO1',month:23,cat:'All',remStore:'BO1',rem:{},confirmed:{},transfers:{},trStore:null,rsStore:null,rsApproved:{}};
+let M={},G={},SOLD6={},SOLD6D={},SOLD12ALL=new Set(),STOCKKEY={};
+
+function compute(){
+  const mm=state.month,since6=new Date(TODAY-S.sellMonths*30.44*DAY),since12=new Date(TODAY-365*DAY);
+  SOLD6={};SOLD6D={};SOLD12ALL=new Set();STOCKKEY={};
+  STORES.forEach(([st])=>{SOLD6[st]=new Map();SOLD6D[st]=new Map();STOCKKEY[st]=new Map()});
+  SALES.forEach(x=>{if(x.dt>=since6){SOLD6[x.st].set(key(x),(SOLD6[x.st].get(key(x))||0)+x.qty);SOLD6D[x.st].set(x.des,(SOLD6D[x.st].get(x.des)||0)+x.qty)}if(x.dt>=since12&&x.qty>0)SOLD12ALL.add(x.des)});
+  M={};
+  STORES.forEach(([st,name])=>{
+    const ps=PIECES.filter(p=>p.st===st&&p.type==='purchased'&&p.status!=='in transit');
+    ps.forEach(p=>STOCKKEY[st].set(key(p),(STOCKKEY[st].get(key(p))||0)+1));
+    const pcs=ps.length,val=sum(ps,'cost'),c12v=c12(st,mm),mu=monthsUsed(st,mm);
+    const avgCost=pcs?val/pcs:0;let idealVal=c12v/S.itr,idealPcs=avgCost?Math.round(idealVal/avgCost):0,minUsed=false;
+    if(idealPcs<S.minPcs){idealPcs=S.minPcs;idealVal=S.minPcs*avgCost;minUsed=true}
+    const diff=(val-idealVal)/idealVal,status=diff>S.tol/100?'Excess':diff<-S.tol/100?'Low':'Balanced';
+    const old=ps.filter(p=>age(p)>365);
+    M[st]={st,name,ps,pcs,val,c12:c12v,mu,itr12:itr12(st,mm),mItr:itrM(st,mm),avgCost,idealVal,idealPcs,minUsed,diff,status,
+      stockDays:c12v?val/(c12v/365):0,old:old.length,oldVal:sum(old,'cost'),transit:PIECES.filter(p=>p.st===st&&p.type==='purchased'&&p.status==='in transit').length};
+  });
+  const L=Object.values(M);
+  G={itr12:itr12(null,mm),mItr:itrM(null,mm),val:sum(L,'val'),idealVal:sum(L,'idealVal'),c12:sum(L,'c12'),old:sum(L,'old'),oldVal:sum(L,'oldVal'),cnt:{Excess:0,Balanced:0,Low:0}};
+  L.forEach(m=>G.cnt[m.status]++);G.diff=(G.val-G.idealVal)/G.idealVal;G.stockDays=G.val/(G.c12/365);
+}
+
+// ---------- shared UI ----------
+const card=(k,v,s)=>`<div class=card><div class=k>${k}</div><div class=v>${v}</div><div class=s>${s}</div></div>`;
+const pill=s=>`<span class="pill ${s}">${s}</span>`;
+const sname=st=>`<b>${st}</b> ${NAME[st]}`;
+function barChart(labels,bars,o={}){const W=660,H=o.h||230,pl=34,pb=24,pt=14,line=o.line||[];
+  const mx=(Math.max(...bars,...line.filter(x=>x!=null),o.target||0)*1.18)||1,bw=(W-pl-8)/labels.length,y=v=>H-pb-(v/mx)*(H-pb-pt);
+  let s=`<svg viewBox="0 0 ${W} ${H}" class=chart>`;
+  for(let i=0;i<=4;i++){const v=mx*i/4;s+=`<line x1=${pl} x2=${W-6} y1=${y(v)} y2=${y(v)} stroke="#f0e8e4"/><text x=${pl-5} y=${y(v)+3} text-anchor=end class=ax>${v.toFixed(1)}</text>`}
+  bars.forEach((v,i)=>{const x=pl+i*bw+bw*.18;s+=`<rect x=${x} y=${y(v)} width=${bw*.64} height=${Math.max(0,H-pb-y(v))} rx=2 fill="#d9b5bb"><title>${labels[i]}: ${v.toFixed(2)}</title></rect><text x=${x+bw*.32} y=${y(v)-3} text-anchor=middle class=vl>${v.toFixed(2)}</text><text x=${x+bw*.32} y=${H-7} text-anchor=middle class=ax>${labels[i]}</text>`});
+  const pts=line.map((v,i)=>v==null?null:[pl+i*bw+bw/2,y(v)]).filter(Boolean);
+  if(pts.length)s+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill=none stroke="#5b3a3f" stroke-width=2 />`+pts.map(p=>`<circle cx=${p[0]} cy=${p[1]} r=3 fill="#5b3a3f"/>`).join('');
+  if(o.target!=null)s+=`<line x1=${pl} x2=${W-6} y1=${y(o.target)} y2=${y(o.target)} stroke="#c94a45" stroke-dasharray="5 4"/><text x=${W-8} y=${y(o.target)-4} text-anchor=end fill="#c94a45" class=ax>Target ${o.target}</text>`;
+  return s+'</svg>'}
+const COL={Excess:'#e07d78',Balanced:'#6fbf8e',Low:'#e6b35a'};
+
+// ---------- Screen 1 ----------
+function s1(){const mm=state.month,ms=[];for(let m=mm-11;m<=mm;m++)ms.push(m);const L=Object.values(M);const mx=Math.max(...L.map(m=>Math.max(m.val,m.idealVal)));
+  return `<div class=cards>
+  ${card('12-month ITR (all stores)',G.itr12==null?'—':G.itr12.toFixed(2),'Target '+S.itr)}
+  ${card(MONTHS[mm]+' ITR (monthly × 12)',(G.mItr*12).toFixed(2),'Monthly '+G.mItr.toFixed(3))}
+  ${card('Stock days',Math.round(G.stockDays),'days of COGS')}
+  ${card('Actual vs ideal stock',cr(G.val),'Ideal '+cr(G.idealVal)+' · '+pct(G.diff))}
+  ${card('Store status',`<span class="pill Excess">${G.cnt.Excess} Excess</span> <span class="pill Balanced">${G.cnt.Balanced} OK</span> <span class="pill Low">${G.cnt.Low} Low</span>`,'')}
+  ${card('Stock above 365 days',cr(G.oldVal),G.old+' pieces')}</div>
+  <div class=grid2><div class=panel><h3>Monthly ITR trend – all stores (annualised)</h3>${barChart(ms.map(m=>MONTHS[m]),ms.map(m=>itrM(null,m)*12),{target:S.itr})}</div>
+  <div class=panel><h3>Actual vs ideal stock by store (value)</h3>${L.map(m=>`<div class=hb><div>${sname(m.st)}</div><div class=tr><div class=bar style="width:${m.val/mx*100}%;background:${COL[m.status]}"></div><div class=mk style="left:${m.idealVal/mx*100}%" title="Ideal"></div></div><div style="text-align:right">${cr(m.val)} / ${cr(m.idealVal)}</div></div>`).join('')}
+  <div class=note><span style="color:${COL.Excess}">■</span> Excess <span style="color:${COL.Balanced}">■</span> Balanced <span style="color:${COL.Low}">■</span> Low · black tick = ideal · text = actual / ideal</div></div></div>
+  <div class=panel style="margin-top:12px"><h3>Store summary</h3><table class=t><tr><th>Store</th><th class=n>12M COGS</th><th class=n>12M ITR</th><th class=n>${MONTHS[mm]} ITR ×12</th><th class=n>Stock days</th><th class=n>Actual pcs</th><th class=n>Ideal pcs</th><th class=n>Diff pcs</th><th class=n>Actual value</th><th class=n>Ideal value</th><th class=n>Diff %</th><th>Status</th><th class=n>Above 365 days</th></tr>
+  ${L.map(m=>`<tr><td>${sname(m.st)}${m.idealPcs>S.maxBand?' <span class=flag title="Ideal above display band">&gt;'+S.maxBand+'</span>':''}</td><td class=n>${cr(m.c12)}</td><td class=n>${m.itr12==null?'—':m.itr12.toFixed(2)}${m.mu<12?' <span class=flag title="COGS annualised from '+m.mu+' months">'+m.mu+'m</span>':''}</td><td class=n>${(m.mItr*12).toFixed(2)}</td><td class=n>${Math.round(m.stockDays)}</td><td class=n>${m.pcs}</td><td class=n>${m.idealPcs}${m.minUsed?'*':''}</td><td class=n>${sg(m.pcs-m.idealPcs)}</td><td class=n>${cr(m.val)}</td><td class=n>${cr(m.idealVal)}</td><td class=n>${pct(m.diff)}</td><td>${pill(m.status)}</td><td class=n>${cr(m.oldVal)} (${m.old})</td></tr>`).join('')}</table>
+  <div class=note>Stores with a small grey tag (e.g. <span class=flag>3m</span>) have less than 12 months of sales: their COGS is annualised from those months. * minimum of ${S.minPcs} pcs applied (ideal value = ${S.minPcs} × average cost per piece). Ideal value = 12M COGS ÷ ITR target ${S.itr}. Status band ±${S.tol}%.</div></div>`}
+
+// ---------- Screen 2 ----------
+function provPcs(st,ideal){const o={};let t=0;CATS.forEach(c=>{if(c!=='Others'){o[c]=Math.round(ideal*PROV[st][c]/100);t+=o[c]}});o.Others=ideal-t;return o}
+function s2(){const st=state.store,m=M[st],mm=state.month,ms=[];for(let k=mm-11;k<=mm;k++)ms.push(k);
+  const ps=m.ps.filter(p=>state.cat==='All'||p.cat===state.cat);
+  const B=[['0–180 days',0,180],['180–270 days',181,270],['270–365 days',271,365],['Above 365 days',366,1e9]].map(([l,a,b])=>{const x=ps.filter(p=>age(p)>=a&&age(p)<=b);return{l,n:x.length,v:sum(x,'cost')}});
+  const bc=['#6fbf8e','#e6b35a','#e07d78','#b8403b'],bmax=Math.max(...B.map(b=>b.n))||1;
+  const cons=PIECES.filter(p=>p.st===st&&p.type==='consignment').length,tot=m.pcs+cons;
+  const pp=provPcs(st,m.idealPcs),sold=CNT[st][mm],soldT=sum(CATS,c=>sold[c]);
+  return `<div class=cards>
+  ${card(st+' – '+m.name,pill(m.status),'Diff '+pct(m.diff)+' vs ideal')}
+  ${card('12-month ITR',m.itr12==null?'—':m.itr12.toFixed(2),'Target '+S.itr+(m.mu<12?' · annualised from '+m.mu+' months':''))}
+  ${card('Actual purchased stock',m.pcs+' pcs',cr(m.val)+' · avg '+cr(m.avgCost)+' / pc')}
+  ${card('Ideal purchased stock',m.idealPcs+' pcs',cr(m.idealVal)+(m.minUsed?' · minimum applied':''))}
+  ${card('Stock days',Math.round(m.stockDays),'12M COGS '+cr(m.c12))}</div>
+  <div class=g3><div class=panel><h3>ITR trend – monthly ×12 (bars) and 12-month ITR (line)</h3>${barChart(ms.map(k=>MONTHS[k]),ms.map(k=>itrM(st,k)*12),{line:ms.map(k=>itr12(st,k)),target:S.itr})}</div>
+  <div class=panel><h3>Stock ageing (purchased, days at this store)${state.cat!=='All'?' – '+state.cat:''}</h3>
+  ${B.map((b,i)=>`<div class=hb style="grid-template-columns:100px 1fr 110px"><div>${b.l}</div><div class=tr><div class=bar style="width:${b.n/bmax*100}%;background:${bc[i]}"></div></div><div style="text-align:right">${b.n} pcs · ${cr(b.v)}</div></div>`).join('')}
+  <h3 style="margin-top:16px">Stock type split (pieces)</h3><div class=split><div style="width:${m.pcs/tot*100}%;background:var(--dark)">${Math.round(m.pcs/tot*100)}%</div><div style="width:${cons/tot*100}%;background:#b98a92">${Math.round(cons/tot*100)}%</div></div>
+  <div class=note><span style="color:var(--dark)">■</span> Purchased ${m.pcs} &nbsp; <span style="color:#b98a92">■</span> Consignment ${cons} &nbsp; ■ Merchandising – not tracked</div></div></div>
+  <div class=panel style="margin-top:12px"><h3>Category stock vs provision</h3><table class=t><tr><th>Category</th><th class=n>Provision %</th><th class=n>Provision pcs</th><th class=n>In stock</th><th class=n>Stock share</th><th class=n>Gap pcs</th><th class=n>Sales share (${MONTHS[mm]})</th></tr>
+  ${CATS.map(c=>{const n=m.ps.filter(p=>p.cat===c).length,g=n-pp[c];return `<tr><td>${c}</td><td class=n>${PROV[st][c]}%</td><td class=n>${pp[c]}</td><td class=n>${n}</td><td class=n>${Math.round(n/m.pcs*100)}%</td><td class="n ${g<0?'neg':''}">${sg(g)}</td><td class=n>${soldT?Math.round(sold[c]/soldT*100):0}%</td></tr>`}).join('')}</table></div>`}
+
+// ---------- Screen 3 ----------
+function s3(){const rows=STORES.map(([st])=>{const c=PIECES.filter(p=>p.st===st&&p.type==='consignment');const m=M[st];return{st,m,cp:c.length,cv:sum(c,'cost')}});
+  const TP=sum(rows,r=>r.m.pcs),TV=sum(rows,r=>r.m.val),CP=sum(rows,'cp'),CV=sum(rows,'cv');
+  return `<div class=cards>${card('Purchased stock',TP+' pcs',cr(TV))}${card('Consignment stock',CP+' pcs',cr(CV)+' · '+Math.round(CP/TP*100)+'% of purchased (target '+S.cons+'%)')}${card('Merchandising stock','—','Tracking not ready (target '+S.merch+'%)')}${card('Not classified',PIECES.filter(p=>p.st!=='HO'&&p.type!=='purchased'&&p.type!=='consignment').length+' pcs','Pieces with no stock type')}</div>
+  <div class=panel><h3>Store-wise stock type split</h3><table class=t><tr><th>Store</th><th class=n>Purchased pcs</th><th class=n>Purchased value</th><th class=n>Consignment pcs</th><th class=n>Consignment value</th><th class=n>Merch pcs</th><th class=n>Total pcs</th><th class=n>Consignment % of purchased</th><th class=n>Target total pcs</th><th style="width:22%">Split (pieces)</th></tr>
+  ${rows.map(r=>{const t=r.m.pcs+r.cp,cp=r.cp/r.m.pcs*100;return `<tr><td>${sname(r.st)}</td><td class=n>${r.m.pcs}</td><td class=n>${cr(r.m.val)}</td><td class=n>${r.cp}</td><td class=n>${cr(r.cv)}</td><td class=n>—</td><td class=n>${t}</td><td class="n ${Math.abs(cp-S.cons)>5?'neg':''}">${Math.round(cp)}%</td><td class=n>${Math.round(r.m.idealPcs*(1+S.cons/100+S.merch/100))}</td><td><div class=split><div style="width:${r.m.pcs/t*100}%;background:var(--dark)">${Math.round(r.m.pcs/t*100)}%</div><div style="width:${r.cp/t*100}%;background:#b98a92">${Math.round(r.cp/t*100)}%</div></div></td></tr>`}).join('')}</table>
+  <div class=note>Target total pcs = ideal purchased pcs × (1 + ${S.cons}% + ${S.merch}%). Consignment % in amber when more than 5 points away from ${S.cons}%.</div></div>`}
+
+// ---------- transfer decision (Screen 5 logic) ----------
+function planTransfers(from,tags){
+  const proj={},stock={};STORES.forEach(([st])=>{proj[st]=M[st].pcs+M[st].transit;stock[st]=new Map(STOCKKEY[st])});
+  const pcs=tags.map(t=>BYTAG[t]).sort((a,b)=>age(b)-age(a));
+  return pcs.map(p=>{const k=key(p);
+    const cand=STORES.map(s=>s[0]).filter(st=>st!==from&&(SOLD6[st].get(k)||0)>0&&proj[st]+1<=M[st].idealPcs*(1+S.tol/100));
+    const best=l=>l.sort((a,b)=>(SOLD6[b].get(k)-SOLD6[a].get(k))||((M[b].status==='Low')-(M[a].status==='Low')))[0];
+    let to,action,reason,flag=false;
+    const fill=cand.filter(st=>!(stock[st].get(k)>0));
+    if(fill.length){to=best(fill);action='Reshuffle – fill gap';reason=`Sold ${SOLD6[to].get(k)} at ${NAME[to]} in last ${S.sellMonths} months, 0 in stock`}
+    else{const share=cand.filter(st=>stock[st].get(k)<2*SOLD6[st].get(k)&&M[st].status!=='Excess');
+      if(share.length){to=best(share);action='Reshuffle – share';reason=`Sold ${SOLD6[to].get(k)} at ${NAME[to]}, stock ${stock[to].get(k)} (can hold more)`}
+      else{to='HO';action='Return to HO';flag=!SOLD12ALL.has(p.des);reason=flag?'Not sold anywhere in 12 months – review':'Not needed by any store now – keep for new store'}}
+    if(to!=='HO'){proj[to]++;stock[to].set(k,(stock[to].get(k)||0)+1)}
+    return{tag:p.tag,sku:p.sku,cat:p.cat,age:age(p),cost:p.cost,from,to,action,reason,flag}});
+}
+
+// ---------- Screen 4 ----------
+const GROUPS=['Above 365 days','270–365 days','180–270 days'];
+const grpOf=a=>a>365?GROUPS[0]:a>270?GROUPS[1]:GROUPS[2];
+function eligible(st){const sold=SOLD6D[st];return M[st].ps.filter(p=>p.status==='available'&&age(p)>=181&&age(p)>S.freshDays&&(state.cat==='All'||p.cat===state.cat)).map(p=>({p,a:age(p),g:grpOf(age(p)),selling:(sold.get(p.des)||0)>0})).sort((x,y)=>y.a-x.a)}
+function remState(st){return state.rem[st]||(state.rem[st]={groups:new Set(),sel:new Set()})}
+function toggleGroup(g){const st=state.remStore,r=remState(st),el=eligible(st).filter(e=>e.g===g);
+  if(r.groups.has(g)){r.groups.delete(g);el.forEach(e=>r.sel.delete(e.p.tag))}else{r.groups.add(g);el.forEach(e=>{if(!e.selling)r.sel.add(e.p.tag)})}render()}
+function togglePiece(t){const r=remState(state.remStore);r.sel.has(t)?r.sel.delete(t):r.sel.add(t);render()}
+function autoSuggest(){const st=state.remStore,r=remState(st),m=M[st];r.sel.clear();r.groups.clear();let left=m.pcs;
+  for(const e of eligible(st)){if(left<=m.idealPcs)break;if(e.selling)continue;r.sel.add(e.p.tag);r.groups.add(e.g);left--}render()}
+function confirmRemoval(){const st=state.remStore,r=remState(st);if(!r.sel.size)return;state.confirmed[st]=[...r.sel];
+  state.transfers[st]=planTransfers(st,[...r.sel]).map(t=>({...t,status:'Proposed'}));state.trStore=st;state.tab=4;save();render()}
+function s4(){const opts=STORES.map(s=>s[0]).filter(st=>M[st].status!=='Low');if(!opts.includes(state.remStore))state.remStore=opts[0];
+  const st=state.remStore,m=M[st],r=remState(st),el=eligible(st);
+  const selP=el.filter(e=>r.sel.has(e.p.tag)),selV=sum(selP,e=>e.p.cost),after=m.pcs-selP.length,afterV=m.val-selV,d=after-m.idealPcs,dp=d/m.idealPcs;
+  const msg=dp>S.tol/100?['amber',`Still ${d} pieces above ideal – you can also select the next age group.`]:dp<-S.tol/100?['red',`Store will be ${-d} pieces below ideal – unselect some items.`]:['green','Within ideal range – OK to confirm the list.'];
+  const plan=Object.fromEntries(planTransfers(st,selP.map(e=>e.p.tag)).map(t=>[t.tag,t]));
+  return `<div class=grid2><div class=panel><h3>Select store and age groups to remove</h3>
+  <select style="width:100%" onchange="state.remStore=this.value;render()">${opts.map(s=>`<option value=${s} ${s===st?'selected':''}>${s} – ${NAME[s]} (${M[s].status})</option>`).join('')}</select>
+  ${GROUPS.map(g=>{const x=el.filter(e=>e.g===g);return `<div class="grp ${r.groups.has(g)?'on':''}" onclick="toggleGroup('${g}')"><span><input type=checkbox ${r.groups.has(g)?'checked':''}> <b>${g}</b></span><span>${x.length} pcs · ${cr(sum(x,e=>e.p.cost))}</span></div>`}).join('')}
+  <button class="btn o" onclick="autoSuggest()">Auto-suggest (oldest first)</button> <button class=btn onclick="confirmRemoval()" ${selP.length?'':'disabled'}>Confirm removal list →</button>
+  <div class=note>Pieces marked <span class=flag>Selling here</span> (same design sold in this store in last ${S.sellMonths} months) are not auto-selected. Only available pieces; reserved / in-transit / repair and pieces received in the last ${S.freshDays} days are not shown.${state.cat!=='All'?' Category filter: '+state.cat+'.':''}</div></div>
+  <div class=panel><h3>Stock after removal – ${st} ${m.name}</h3><table class=t><tr><th></th><th class=n>Pieces</th><th class=n>Value</th></tr>
+  <tr><td>Actual purchased stock</td><td class=n>${m.pcs}</td><td class=n>${cr(m.val)}</td></tr>
+  <tr><td>Selected to remove</td><td class="n red">−${selP.length}</td><td class="n red">−${cr(selV)}</td></tr>
+  <tr class=tot><td>Stock after removal</td><td class=n>${after}</td><td class=n>${cr(afterV)}</td></tr>
+  <tr><td>Ideal stock</td><td class=n>${m.idealPcs}</td><td class=n>${cr(m.idealVal)}</td></tr>
+  <tr class=tot><td>Difference after removal</td><td class=n>${sg(d)}</td><td class=n>${cr(afterV-m.idealVal)} ${afterV>=m.idealVal?'above':'below'}</td></tr>
+  <tr><td>Stock days after removal</td><td class=n></td><td class=n>${Math.round(m.stockDays)} → ${Math.round(afterV/(m.c12/365))} days</td></tr></table>
+  <div class="msg ${msg[0]}">${msg[1]}</div>${state.confirmed[st]?`<div class=note>A removal list of ${state.confirmed[st].length} pieces is already confirmed for this store – confirming again replaces it.</div>`:''}</div></div>
+  <div class=panel style="margin-top:12px"><h3>Item list – ${el.length} aged pieces · ${selP.length} selected</h3><div class=scroll><table class=t><tr><th></th><th>Tag no.</th><th>SKU</th><th>Category</th><th class=n>Age (days)</th><th>Age group</th><th class=n>Cost</th><th>Flag</th><th>Suggested action</th></tr>
+  ${el.map(e=>{const on=r.sel.has(e.p.tag),pl=plan[e.p.tag];return `<tr class="${on?'':'dim'}"><td><input type=checkbox ${on?'checked':''} onclick="togglePiece('${e.p.tag}')"></td><td>${e.p.tag}</td><td>${e.p.sku}</td><td>${e.p.cat}</td><td class=n>${e.a}</td><td>${e.g}</td><td class=n>${cr(e.p.cost)}</td><td>${e.selling?'<span class=flag>Selling here</span>':''}</td><td>${pl?pl.action+(pl.to!=='HO'?' → '+pl.to:''):''}</td></tr>`}).join('')}</table></div></div>`}
+
+// ---------- Screen 5 ----------
+function approveTransfers(){state.transfers[state.trStore].forEach(t=>t.status='Approved');save();render()}
+function dlTransfers(){const L=state.transfers[state.trStore];csv(`transfer_${state.trStore}.csv`,[['Tag','SKU','Category','Age','Cost','From','To','Action','Reason','Flag','Status'],...L.map(t=>[t.tag,t.sku,t.cat,t.age,t.cost,t.from,t.to,t.action,t.reason,t.flag?'Not sold in 12M':'',t.status])])}
+function s5(){const ks=Object.keys(state.transfers);if(!ks.length)return `<div class="panel empty">No removal list confirmed yet. Go to <b>4. Excess – removal</b>, select pieces and click <b>Confirm removal list</b>.</div>`;
+  if(!ks.includes(state.trStore))state.trStore=ks[0];const st=state.trStore,L=state.transfers[st];
+  const by=a=>L.filter(t=>t.action===a),dest={};L.forEach(t=>{const k=st+' → '+t.to;(dest[k]=dest[k]||{n:0,v:0}).n++;dest[k].v+=t.cost});
+  return `<div style="margin-bottom:10px">Removal list for <select onchange="state.trStore=this.value;render()">${ks.map(s=>`<option ${s===st?'selected':''} value=${s}>${s} – ${NAME[s]}</option>`).join('')}</select></div>
+  <div class=cards>${card('Pieces to move from '+st,L.length,cr(sum(L,'cost')))}${card('Reshuffle – fill gap',by('Reshuffle – fill gap').length,'Store sells it, has none')}${card('Reshuffle – share',by('Reshuffle – share').length,'Store sells it, can hold more')}${card('Return to HO',by('Return to HO').length,L.filter(t=>t.flag).length+' flagged "not sold in 12 months"')}</div>
+  <div class=g3><div class=panel><h3>Removal &amp; transfer list</h3><div class=scroll><table class=t><tr><th>Tag no.</th><th>SKU</th><th>Category</th><th class=n>Age</th><th>Action</th><th>To</th><th>Reason</th><th>Status</th></tr>
+  ${L.map(t=>`<tr><td>${t.tag}</td><td>${t.sku}</td><td>${t.cat}</td><td class=n>${t.age}</td><td>${t.action}</td><td><b>${t.to}</b></td><td>${t.reason}${t.flag?' <span class=flag>Review</span>':''}</td><td><span class="pill ${t.status==='Approved'?'Balanced':'Low'}">${t.status}</span></td></tr>`).join('')}</table></div></div>
+  <div class=panel><h3>Summary by destination</h3><table class=t><tr><th>From → To</th><th class=n>Pieces</th><th class=n>Value</th></tr>${Object.entries(dest).sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>`<tr><td>${k}</td><td class=n>${v.n}</td><td class=n>${cr(v.v)}</td></tr>`).join('')}</table>
+  <div style="margin-top:10px"><button class=btn onclick="approveTransfers()">Approve list</button> <button class="btn o" onclick="dlTransfers()">Download Excel (CSV)</button></div>
+  <div class="msg amber" style="font-weight:400">Status flow: Proposed → Approved → Sent → Received (Sent/Received come from the stock transfer report).</div></div></div>`}
+
+// ---------- Screen 6 ----------
+function restockPlan(st){const m=M[st],short=Math.max(0,m.idealPcs-m.pcs-m.transit),pp=provPcs(st,m.idealPcs),inS={},cs={};
+  CATS.forEach(c=>{inS[c]=m.ps.filter(p=>p.cat===c).length;cs[c]=Math.max(0,pp[c]-inS[c])});
+  const tot=sum(CATS,c=>cs[c]),addA=lr(CATS.map(c=>tot?cs[c]:PROV[st][c]),short),add=Object.fromEntries(CATS.map((c,i)=>[c,addA[i]]));
+  const lastN=SALES.filter(x=>x.st===st&&x.qty>0).sort((a,b)=>b.dt-a.dt).slice(0,short),ln={};CATS.forEach(c=>ln[c]=lastN.filter(x=>x.cat===c).length);
+  const rows=CATS.map(c=>{const sh=short?add[c]/short:0,so=short?ln[c]/short:0;return{c,prov:PROV[st][c],pp:pp[c],inS:inS[c],cs:cs[c],add:add[c],sh,ln:ln[c],so,diff:Math.round((so-sh)*100)}});
+  const match=short>0&&rows.every(r=>Math.abs(r.diff)<=S.mixTol),bad=rows.filter(r=>Math.abs(r.diff)>S.mixTol).map(r=>r.c);
+  // sources (consumed as used)
+  const remPool=[];Object.entries(state.confirmed).forEach(([s,tags])=>{if(s!==st)tags.forEach(t=>remPool.push(BYTAG[t]))});
+  const hoPool=new Map();PIECES.filter(p=>p.st==='HO').forEach(p=>hoPool.set(p.des,(hoPool.get(p.des)||0)+1));
+  const aged=PIECES.filter(p=>p.st!=='HO'&&p.st!==st&&p.type==='purchased'&&p.status==='available'&&age(p)>180&&!(SOLD6D[p.st].get(p.des)>0));
+  const source=des=>{let i=remPool.findIndex(p=>p&&p.des===des);if(i>=0){const f=remPool[i].st;remPool[i]=null;return 'Removal list – '+f}
+    if(hoPool.get(des)>0){hoPool.set(des,hoPool.get(des)-1);return 'HO stock'}
+    i=aged.findIndex(p=>p&&p.des===des);if(i>=0){const f=aged[i].st;aged[i]=null;return 'Aged stock – '+f}return 'New PO'};
+  const stockDes=new Set(m.ps.map(p=>p.des)),since6=new Date(TODAY-S.sellMonths*30.44*DAY),prods=[];
+  if(match){lastN.forEach(x=>prods.push({cat:x.cat,sku:x.sku,why:'Sold here recently (mix matches)',src:source(x.des)}))}
+  else CATS.forEach(c=>{let k=add[c];const used=new Set();
+    SALES.filter(x=>x.st===st&&x.cat===c&&x.qty>0&&x.dt>=since6).sort((a,b)=>b.dt-a.dt).forEach(x=>{if(k>0&&!stockDes.has(x.des)&&!used.has(x.des)){used.add(x.des);k--;prods.push({cat:c,sku:x.sku,why:'Last sold here, not in stock',src:source(x.des)})}});
+    const cnt=new Map();SALES.filter(x=>x.cat===c&&x.dt>=since6).forEach(x=>cnt.set(x.des,(cnt.get(x.des)||0)+x.qty));
+    [...cnt.entries()].sort((a,b)=>b[1]-a[1]).forEach(([d])=>{if(k>0&&!stockDes.has(d)&&!used.has(d)){used.add(d);k--;prods.push({cat:c,sku:skuOf(d),why:`Top seller in all stores (${S.sellMonths} months)`,src:source(d)})}});
+    for(;k>0;k--)prods.push({cat:c,sku:'—',why:'Still short – flag for merchandising team',src:'—'})});
+  return{m,short,rows,match,bad,prods}}
+function s6(){const all=STORES.map(s=>s[0]),lows=all.filter(s=>M[s].status==='Low');if(!state.rsStore||!all.includes(state.rsStore))state.rsStore=lows[0]||all[0];
+  const st=state.rsStore,P=restockPlan(st),m=P.m,tr=P.rows;
+  return `<div class=cards><div class=card><div class=k>Store</div><select onchange="state.rsStore=this.value;render()">${all.map(s=>`<option value=${s} ${s===st?'selected':''}>${s} – ${NAME[s]} (${M[s].status})</option>`).join('')}</select><div class=s style="margin-top:4px">${pill(m.status)} ${pct(m.diff)}</div></div>
+  ${card('Ideal pieces',m.idealPcs,'')}${card('Actual + in transit',m.pcs+' + '+m.transit,'')}${card('Short pieces',`<span class=neg>${P.short}</span>`,'Ideal − actual − in transit')}
+  ${card('Last '+P.short+' sold vs provision',P.short?(P.match?'<span class="pill Balanced">MATCHES</span>':'<span class="pill Excess">DOES NOT MATCH</span>'):'—',P.short?(P.match?'Restock the same products that were sold':'Restock as per provision · check: '+P.bad.join(', ')):'Store is not short')}</div>
+  ${P.short?`<div class=panel><h3>Category plan</h3><table class=t><tr><th>Category</th><th class=n>Provision %</th><th class=n>Provision pcs</th><th class=n>In stock</th><th class=n>Category shortage</th><th class=n>To add (scaled to ${P.short})</th><th class=n>Shortage share</th><th class=n>Last ${P.short} sold</th><th class=n>Sold share</th><th class=n>Difference</th></tr>
+  ${tr.map(r=>`<tr><td>${r.c}</td><td class=n>${r.prov}%</td><td class=n>${r.pp}</td><td class=n>${r.inS}</td><td class=n>${r.cs}</td><td class=n><b>${r.add}</b></td><td class=n>${Math.round(r.sh*100)}%</td><td class=n>${r.ln}</td><td class=n>${Math.round(r.so*100)}%</td><td class="n ${Math.abs(r.diff)>S.mixTol?'red':'grn'}">${sg(r.diff)} pts</td></tr>`).join('')}
+  <tr class=tot><td>Total</td><td class=n>100%</td><td class=n>${m.idealPcs}</td><td class=n>${m.pcs}</td><td class=n>${sum(tr,'cs')}</td><td class=n>${P.short}</td><td class=n>100%</td><td class=n>${sum(tr,'ln')}</td><td class=n>100%</td><td></td></tr></table></div>
+  <div class=g3><div class=panel><h3>Products to add (${P.prods.length})</h3><div class=scroll><table class=t><tr><th>Category</th><th>SKU</th><th class=n>Qty</th><th>Why this product</th><th>Source</th></tr>
+  ${P.prods.map(p=>`<tr><td>${p.cat}</td><td>${p.sku}</td><td class=n>1</td><td>${p.why}</td><td><b>${p.src}</b></td></tr>`).join('')}</table></div></div>
+  <div class=panel><h3>Source order</h3><table class=t><tr><th>#</th><th>Source</th></tr><tr><td>1</td><td>Same product in another store's confirmed removal list</td></tr><tr><td>2</td><td>Stock at HO</td></tr><tr><td>3</td><td>Aged stock (180+ days) of same product at a store where it is not selling</td></tr><tr><td>4</td><td>New purchase order – only if 1–3 not available</td></tr></table>
+  <div style="margin-top:10px"><button class=btn onclick="state.rsApproved['${st}']=new Date().toLocaleString('en-IN');save();render()">Approve restock list</button> <button class="btn o" onclick="dlRestock()">Download Excel (CSV)</button></div>
+  ${state.rsApproved[st]?`<div class="msg green">Approved ${state.rsApproved[st]}</div>`:''}</div></div>`:`<div class="panel empty">${st} is not short – actual + in transit is at or above ideal.</div>`}`}
+function dlRestock(){const P=restockPlan(state.rsStore);csv(`restock_${state.rsStore}.csv`,[['Category','SKU','Qty','Why','Source'],...P.prods.map(p=>[p.cat,p.sku,1,p.why,p.src])])}
+
+// ---------- Screen 7 ----------
+function shares(st,m){const c=CNT[st][m],t=sum(CATS,k=>c[k]);return{t,s:Object.fromEntries(CATS.map(k=>[k,t?c[k]/t*100:0]))}}
+function provSuggest(){const mm=state.month,ms=[];for(let k=mm-S.provMonths+1;k<=mm;k++)ms.push(k);const out=[];
+  STORES.forEach(([st])=>{const sh=ms.map(k=>shares(st,k)),fl={};if(sh.some(x=>x.t<=0))return; // store not open / no sales in one of the months
+    CATS.forEach(c=>{const d=sh.map(x=>x.s[c]-PROV[st][c]);if(d.every(x=>x>S.mixTol))fl[c]='Increase';else if(d.every(x=>x<-S.mixTol))fl[c]='Decrease'});
+    if(!Object.keys(fl).length)return;
+    const np={};let fs=0;Object.keys(fl).forEach(c=>{np[c]=Math.round(sum(sh,x=>x.s[c])/sh.length);fs+=np[c]});
+    const rest=CATS.filter(c=>!fl[c]),rs=sum(rest,c=>PROV[st][c]),alloc=lr(rest.map(c=>PROV[st][c]),100-fs);rest.forEach((c,i)=>np[c]=alloc[i]);
+    Object.keys(fl).forEach(c=>out.push({st,c,cur:PROV[st][c],months:sh.map(x=>Math.round(x.s[c])),low:sh.some(x=>x.t<30),sug:fl[c],np}))});
+  return{ms,out}}
+function approveProv(st,c){const r=provSuggest().out.find(x=>x.st===st&&x.c===c);if(!r)return;PROVLOG.push({date:new Date().toISOString().slice(0,10),st,from:{...PROV[st]},to:{...r.np}});PROV[st]={...r.np};save();render()}
+function s7(){const mm=state.month,{ms,out}=provSuggest();
+  return `<div class=panel><h3>Category sales share vs provision – difference in percentage points (${MONTHS[mm]}) · small text = ${ms.map(k=>MONTHS[k]).join(' / ')} sales share</h3><table class="t hm"><tr><th>Store</th>${CATS.map(c=>`<th style="text-align:center">${c}</th>`).join('')}</tr>
+  ${STORES.map(([st])=>{const sh=ms.map(k=>shares(st,k));return `<tr><td>${sname(st)}</td>${CATS.map(c=>{const d=Math.round(sh[sh.length-1].s[c]-PROV[st][c]);const bg=d>S.mixTol?'#f6c9c6':d<-S.mixTol?'#c8dcf2':'#dff1e6';return `<td><div class=c style="background:${bg}"><b>${sg(d)}</b> <span style="font-size:10px;color:#8a7e82">prov ${PROV[st][c]}%</span><small>${sh.map(x=>Math.round(x.s[c])).join(' / ')}%</small></div></td>`}).join('')}</tr>`}).join('')}</table>
+  <div class=note><span style="color:#6fbf8e">■</span> within ±${S.mixTol} pts &nbsp; <span style="color:#e07d78">■</span> selling more than provision &nbsp; <span style="color:#6a9bd1">■</span> selling less</div></div>
+  <div class=panel><h3>Suggested provision changes (outside ±${S.mixTol} pts for ${S.provMonths} months in a row)</h3>${out.length?`<table class=t><tr><th>Store</th><th>Category</th><th class=n>Current provision</th>${ms.map(k=>`<th class=n>${MONTHS[k]}</th>`).join('')}<th>Suggestion</th><th class=n>Suggested provision</th><th></th></tr>
+  ${out.map(r=>`<tr><td>${sname(r.st)}</td><td>${r.c}</td><td class=n>${r.cur}%</td>${r.months.map(x=>`<td class=n>${x}%</td>`).join('')}<td><span class="pill ${r.sug==='Increase'?'Excess':'Balanced'}" style="${r.sug==='Decrease'?'background:#dceaf7;color:#3a76b5':''}">${r.sug}</span>${r.low?' <span class=flag>check manually (&lt;30 pcs/month)</span>':''}</td><td class=n><b>${r.np[r.c]}%</b></td><td><button class="btn o" onclick="approveProv('${r.st}','${r.c}')">Approve</button></td></tr>`).join('')}</table>`:'<div class=empty>No category is outside the band for '+S.provMonths+' months in a row.</div>'}
+  <div class=note>Suggested provision = average sales share of the last ${S.provMonths} months; the other categories are scaled so the store total stays 100%. Not applied until approved.</div>
+  ${PROVLOG.length?`<h3 style="margin-top:12px">Approved changes</h3>${PROVLOG.map(l=>`<div class=note>${l.date} · ${l.st}: ${CATS.map(c=>c+' '+l.from[c]+'→'+l.to[c]).join(', ')}</div>`).join('')}`:''}</div>`}
+
+// ---------- Screen 8 ----------
+const SETTINGS=[['itr','ITR target (per year)',''],['minPcs','Minimum purchased stock per store','pcs'],['maxBand','Maximum of display band','pcs'],['tol','Allowed difference before Excess / Low','%'],['cons','Consignment stock','%'],['merch','Merchandising stock','%'],['sellMonths','Period to check "is it selling"','months'],['mixTol','Allowed difference: sales mix vs provision','pts'],['provMonths','Months in a row before suggesting provision change','months'],['freshDays','Do not move a piece received in last','days']];
+function setS(k,v){v=parseFloat(v);if(!isNaN(v)&&v>0){S[k]=v;save();render()}}
+function setDef(c,v){v=parseFloat(v);if(isNaN(v))return;DEFPROV[c]=v;STORES.forEach(([st])=>PROV[st][c]=v);save();render()}
+function s8(){const t=sum(CATS,c=>DEFPROV[c]);
+  return `<div class=grid2><div class=panel><h3>Values the user can change</h3><table class=t>${SETTINGS.map(([k,l,u])=>`<tr><td>${l}</td><td><input type=number step=any value="${S[k]}" style="width:80px" onchange="setS('${k}',this.value)"> ${u}</td></tr>`).join('')}</table>
+  <div class="msg amber" style="font-weight:400">Change any value and open another screen – all numbers recalculate. Try ITR target = 2.</div></div>
+  <div class=panel><h3>Provision (default for all stores)</h3><table class=t><tr><th>Category</th><th class=n>Provision %</th></tr>${CATS.map(c=>`<tr><td>${c}</td><td class=n><input type=number value="${DEFPROV[c]}" style="width:60px" onchange="setDef('${c}',this.value)"></td></tr>`).join('')}<tr class=tot><td>Total</td><td class="n ${t!==100?'red':''}">${t}%</td></tr></table>
+  <h3 style="margin-top:14px">Store list</h3><table class=t><tr><th>Code</th><th>Store</th><th>Note</th></tr>${STORES.map(s=>`<tr><td>${s[0]}</td><td>${s[1]}</td><td>${s[2]||''}</td></tr>`).join('')}<tr><td>HO</td><td>Head Office</td><td>Excluded from store analysis</td></tr></table></div></div>
+  <div class=panel style="margin-top:12px"><h3>Points to confirm (taken for now)</h3><table class=t><tr><th>#</th><th>Question</th><th>Taken for now</th></tr>
+  ${[['Merchandising 10% / consignment 20% – on purchased or total stock?','On purchased stock'],['400–450 pcs same for all stores?','Same for all'],['Age for removal – days in current store or since first purchase?','Days in current store'],['"Same product" – design code or exact SKU?','Design code; size must match for rings'],['Actual provision % per store and category','Each store\'s own sales mix of the last 12 months (edit here or approve on tab 7)'],['Cost price in sales report or from stock report by tag?','Take from stock report if missing'],['Who approves removal, restock and provision changes?','To be decided']].map((r,i)=>`<tr><td>${i+1}</td><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table></div>`}
+
+// ---------- boot ----------
+const TABS=['Overview','Store view','Stock type split','Excess – removal','Transfer list','Low – restock','Provision review','Settings'];
+function go(i){state.tab=i;render()}
+function render(){compute();
+  document.getElementById('tabs').innerHTML=TABS.map((t,i)=>`<button class="${i===state.tab?'on':''}" onclick="go(${i})">${i+1}. ${t}</button>`).join('');
+  document.getElementById('main').innerHTML=[s1,s2,s3,s4,s5,s6,s7,s8][state.tab]()}
+let SAVE_T;
+function setSaved(t){const e=document.getElementById('saved');if(e)e.textContent=t}
+function snapshot(){return{S,PROV,PROVLOG,confirmed:state.confirmed,transfers:state.transfers,rsApproved:state.rsApproved}}
+function save(){clearTimeout(SAVE_T);setSaved('Saving…');SAVE_T=setTimeout(()=>fetch('api/state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot())}).then(r=>r.json()).then(j=>setSaved(j.ok?'Saved for everyone · '+j.ts+' IST':'Save failed')).catch(()=>setSaved('Save failed – check connection')),500)}
+function applyState(s){if(!s)return;Object.assign(S,s.S||{});Object.entries(s.PROV||{}).forEach(([k,v])=>{if(PROV[k])PROV[k]=v});(s.PROVLOG||[]).forEach(x=>PROVLOG.push(x));
+  Object.entries(s.confirmed||{}).forEach(([st,tags])=>{const t=tags.filter(x=>BYTAG[x]);if(t.length)state.confirmed[st]=t});
+  Object.entries(s.transfers||{}).forEach(([st,L])=>{const t=L.filter(x=>BYTAG[x.tag]);if(t.length)state.transfers[st]=t});Object.assign(state.rsApproved,s.rsApproved||{})}
+(async function init(){
+  try{const [d,s]=await Promise.all([fetch('api/data').then(r=>{if(!r.ok)throw new Error('data '+r.status);return r.json()}),fetch('api/state').then(r=>r.ok?r.json():{state:null}).catch(()=>({state:null}))]);
+    loadData(d);applyState(s.state);if(s.ts)setSaved('Last change saved '+s.ts+' IST')}
+  catch(e){document.getElementById('banner').innerHTML='<b>Could not load live data:</b> '+e.message+'. Open this page from the dashboard link (not as a local file).';return}
+  document.getElementById('banner').innerHTML=`<b>Live data</b> · as of ${ASOF} · stock = ds_imputed_reporting.Live_inventory · sales = Sales_overview_table (Rts + Billed Returns, at cost) · coins excluded · month-end stock rebuilt from stock + later sales (PDF note) · no reserved/repair/in-transit status in ERP yet, so all pieces are treated as available. Changes you make (settings, provision, removal lists, approvals) are saved for everyone. <span id=saved style="font-weight:600"></span>`;
+  const fs=document.getElementById('fStore'),fm=document.getElementById('fMonth'),fc=document.getElementById('fCat');
+  fs.innerHTML=STORES.map(s=>`<option value=${s[0]}>${s[0]} – ${s[1]}</option>`).join('');state.store=STORES[0][0];state.remStore=STORES[0][0];
+  fm.innerHTML=MONTHS.map((l,m)=>m>=12?`<option value=${m} ${m===23?'selected':''}>${l}</option>`:'').join('');
+  fc.innerHTML=['All',...CATS].map(c=>`<option>${c}</option>`).join('');
+  fs.onchange=e=>{state.store=e.target.value;if(state.tab!==1)state.tab=1;render()};
+  fm.onchange=e=>{state.month=+e.target.value;render()};
+  fc.onchange=e=>{state.cat=e.target.value;render()};
+  render()})();
+</script>
+</body>
+</html>
