@@ -1,0 +1,2 @@
+SELECT 'pend' src, COUNTIF(consumed_at IS NOT NULL) paid, COUNTIF(needs_review) review, COUNT(*) n, CAST(MIN(created_at) AS STRING) mn, STRING_AGG(DISTINCT CAST(is_diamond AS STRING)) x FROM `lucirajewelry-prod.lucira_api.dgrp_pending_orders`
+UNION ALL SELECT 'pay', COUNTIF(consumed_at IS NOT NULL), COUNTIF(needs_review), COUNT(*), CAST(MIN(created_at) AS STRING), STRING_AGG(DISTINCT kind) FROM `lucirajewelry-prod.lucira_api.dgrp_payment_orders`

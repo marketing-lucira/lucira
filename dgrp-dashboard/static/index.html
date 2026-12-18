@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DGRP Lock &amp; Key</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #FBF6F2; --paper: #FFFFFF; --ink: #34272A; --muted: #7B6B6D; --line: #EFE4DF;
+  --brown: #7A4B4A; --head: #A67B7C; --accent: #9E2A38; --blush: #FBEDEE;
+  --good: #2E7D55; --bad: #B3261E; --good-bg: #E3F3EA; --bad-bg: #FBE3E4; --warn-bg: #FBF0DC;
+  --tint-bad: #FBE6E8; --tint-good: #E4F3EA; --tint-neutral: #ECF1FA; --tint-gold: #FAF1E2;
+  --s1: #9E2A38; --s2: #3B6FB6; --s3: #C08A3E;
+  --sans: 'Jost', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1400px; margin: 0 auto; padding-inline: clamp(16px, 2.4vw, 28px); }
+button { font-family: var(--sans); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.hero { background: var(--head); color: #fff; padding-block: 14px; }
+.headbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.logo { flex: none; background: #fff; color: #8A5A59; border-radius: 10px; padding: 7px 16px 6px; display: grid; justify-items: center; line-height: 1; box-shadow: 0 2px 6px rgba(60,25,25,.12); }
+.logo-word { font-family: Didot, 'Bodoni 72', Georgia, serif; font-size: 24px; }
+.logo-sub { font-size: 8.5px; letter-spacing: .38em; margin-top: 3px; padding-left: .38em; }
+h1 { font-weight: 600; font-size: clamp(20px, 2.4vw, 25px); line-height: 1.15; margin: 0; }
+.subhead { margin: 3px 0 0; font-size: 13px; color: #F6E8E6; }
+.headright { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 13px; color: #F6E8E6; font-variant-numeric: tabular-nums; }
+.headbtn { appearance: none; border: 0; background: #fff; color: #8A5A59; border-radius: 999px; padding: 7px 16px; font: 600 13.5px var(--sans); cursor: pointer; }
+.tabbar { background: var(--paper); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tab { appearance: none; border: 0; background: none; padding: 14px 16px 12px; font: 500 14.5px var(--sans); color: var(--muted); border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.tab:hover { color: var(--ink); }
+.tab.on { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.cnt { font: 600 11px/1 var(--sans); padding: 3px 7px; border-radius: 999px; background: var(--good-bg); color: var(--good); }
+.cnt.r { background: var(--bad-bg); color: var(--bad); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-block: 18px 4px; }
+.sel, .inp { font: 500 14px var(--sans); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; height: 40px; }
+.sel { padding-right: 8px; cursor: pointer; }
+.inp.search { min-width: min(300px, 100%); flex: 0 1 300px; }
+.datebox { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
+.bars { display: grid; gap: 10px; padding-top: 12px; }
+.samplebar { background: var(--warn-bg); color: #6B4407; border: 1px solid #EBCF9C; border-radius: 12px; padding: 12px 16px; }
+.errbar { background: var(--bad-bg); color: var(--bad); border-radius: 12px; padding: 12px 16px; }
+.emptybar { background: var(--paper); border: 1px dashed var(--brown); border-radius: 12px; padding: 12px 16px; }
+.linkbtn { appearance: none; background: none; border: 0; color: var(--brown); font: 600 14px var(--sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 2px; }
+
+main { padding-block: 16px 48px; }
+.page { display: grid; gap: 16px; }
+.ph h2 { font-weight: 500; font-size: clamp(21px, 2.2vw, 25px); margin: 0; }
+.ph p { color: var(--muted); font-size: 13px; margin: 2px 0 0; max-width: 90ch; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 1px 2px rgba(60,25,25,.04); padding: clamp(14px, 1.8vw, 20px); min-width: 0; }
+.card h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+.cardhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.cardhead h3 { margin: 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); gap: 14px; }
+.note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+
+.todo { background: #FFF8EC; border: 1px solid #EBCF9C; border-radius: 16px; padding: 14px 20px; }
+.todo h3 { margin: 0 0 6px; color: #7A4E0E; font-size: 16px; }
+.trow { display: grid; grid-template-columns: 22px 1fr auto auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px dashed #EBCF9C; }
+.trow:first-of-type { border-top: 0; }
+.dot { width: 12px; height: 12px; border-radius: 50%; }
+.trow .amt { font-variant-numeric: tabular-nums; min-width: 90px; text-align: right; }
+.trow.zero { color: var(--muted); }
+@media (max-width: 600px) { .trow { grid-template-columns: 22px 1fr; } .trow .amt { text-align: left; grid-column: 2; } .trow .linkbtn { grid-column: 2; justify-self: start; } }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.kpi { --tint: var(--tint-neutral); background: linear-gradient(170deg, var(--tint), var(--paper) 88%); border: 1px solid var(--line); border-radius: 16px; padding: 15px 18px 12px; display: grid; gap: 4px; align-content: start; min-width: 0; text-align: left; font: inherit; color: inherit; }
+.kpi.bad { --tint: var(--tint-bad); } .kpi.good { --tint: var(--tint-good); } .kpi.gold { --tint: var(--tint-gold); }
+.kpi.bad .kval { color: var(--accent); }
+.kpi.click { cursor: pointer; transition: box-shadow .15s, border-color .15s; }
+.kpi.click:hover { border-color: var(--head); box-shadow: 0 6px 18px rgba(60,25,25,.10); }
+.kpi.picked { border: 2px solid var(--brown); box-shadow: 0 6px 18px rgba(60,25,25,.12); }
+.klabel { margin: 0; font-size: 12.5px; font-weight: 500; color: var(--muted); letter-spacing: .07em; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.kval { font-weight: 600; font-size: clamp(25px, 2.3vw, 31px); line-height: 1.12; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kfoot { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.kfoot b { color: var(--ink); font-weight: 600; }
+.up { color: var(--good); font-weight: 600; } .down { color: var(--bad); font-weight: 600; } .flat { color: var(--muted); font-weight: 600; }
+.spark { display: block; width: 100%; height: 30px; margin-top: 4px; }
+.khint { font-size: 11.5px; color: var(--brown); font-weight: 500; }
+.drill { border: 2px solid var(--brown); }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.stat { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+.stat span { display: block; font-size: 12px; color: var(--muted); }
+.stat b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.funnel { display: grid; gap: 12px; }
+.fstep { display: grid; grid-template-columns: minmax(120px, 170px) 1fr auto; gap: 12px; align-items: center; }
+.fbar { height: 28px; background: var(--line); border-radius: 6px; overflow: hidden; }
+.fbar i { display: block; height: 100%; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 3px; }
+.fv { font-weight: 600; min-width: 130px; text-align: right; font-variant-numeric: tabular-nums; }
+.fv small { font-weight: 400; color: var(--muted); }
+@media (max-width: 560px) { .fstep { grid-template-columns: 1fr auto; } .fbar { grid-column: 1 / -1; grid-row: 2; } }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { appearance: none; border: 1px solid var(--brown); background: var(--paper); color: var(--ink); font: 500 13.5px/1 var(--sans); padding: 9px 13px; border-radius: 10px; cursor: pointer; }
+.chip:hover { background: var(--blush); }
+.chip.on { background: var(--brown); color: #fff; }
+.okbox { background: var(--good-bg); color: var(--good); border-radius: 12px; padding: 12px 16px; font-weight: 500; }
+
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .ax { font: 11px var(--sans); fill: var(--muted); }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .hit { fill: transparent; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.tip { position: fixed; z-index: 90; pointer-events: none; background: var(--ink); color: #fff; border-radius: 8px; padding: 7px 10px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 6px 18px rgba(0,0,0,.2); max-width: 260px; font-variant-numeric: tabular-nums; }
+.empty { color: var(--muted); font-size: 13px; padding: 18px 0; text-align: center; }
+
+.tablewrap { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); max-height: 560px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.8px; font-variant-numeric: tabular-nums; }
+th { position: sticky; top: 0; z-index: 1; background: var(--paper); text-align: right; font-weight: 500; color: var(--muted); font-size: 11.5px; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th.l, td.l { text-align: left; }
+tbody tr:hover td { background: #FDF5F6; }
+tr[data-plan] { cursor: pointer; }
+tr.on td { background: var(--blush); }
+td.mono, .mono { font-family: var(--mono); font-size: 11.5px; }
+td.wrapc { white-space: normal; min-width: 180px; max-width: 340px; }
+tr.total td { font-weight: 600; border-top: 2px solid var(--line); }
+.badge { display: inline-block; font: 600 11px/1 var(--sans); padding: 4px 8px; border-radius: 999px; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
+.b-active { background: var(--tint-neutral); color: #2C4E80; }
+.b-completed, .b-paid { background: var(--good-bg); color: var(--good); }
+.b-pre_closed { background: var(--tint-gold); color: #7A5418; }
+.b-cancelled { background: #EEE8E7; color: #6F5F61; }
+.b-overdue, .b-grace, .b-flag { background: var(--bad-bg); color: var(--bad); }
+.b-open, .b-due { background: var(--warn-bg); color: #7A4E0E; }
+.dlbtn { appearance: none; border: 1px solid var(--brown); background: var(--paper); border-radius: 10px; padding: 8px 14px; font: 500 13.5px var(--sans); color: var(--ink); cursor: pointer; }
+
+.dim { position: fixed; inset: 0; background: rgba(52,39,42,.28); z-index: 60; }
+.panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); background: var(--paper); z-index: 70; box-shadow: -12px 0 32px rgba(60,25,25,.2); overflow-y: auto; padding: 20px 22px 30px; display: grid; align-content: start; gap: 14px; }
+.panel .phead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.panel .phead b { font-family: var(--mono); font-size: 16px; }
+.xclose { appearance: none; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--muted); cursor: pointer; padding: 4px 8px; }
+.money3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 12px; color: var(--muted); }
+.money3 b { display: block; font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tl { border-left: 2px solid var(--line); margin-left: 6px; padding-left: 18px; display: grid; gap: 12px; }
+.tl > div { position: relative; font-size: 13.5px; }
+.tl > div::before { content: ""; position: absolute; left: -26px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--muted); }
+.tl > div.done::before { background: var(--good); border-color: var(--good); }
+.tl > div.miss::before { background: #fff; border-color: var(--muted); border-style: dashed; }
+.tl > div.bad::before { background: var(--bad); border-color: var(--bad); }
+.tl small { color: var(--muted); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; font-size: 12.8px; margin: 0; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; }
+.ptitle { font-weight: 600; font-size: 14px; margin: 0; }
+
+.i { position: relative; display: inline-flex; vertical-align: middle; text-transform: none; letter-spacing: 0; }
+.ib { appearance: none; width: 19px; height: 19px; border-radius: 50%; border: 1px solid var(--muted); background: var(--paper); color: var(--muted); font: italic 600 12px/1 Georgia, serif; cursor: pointer; display: inline-grid; place-items: center; padding: 0; }
+.ib:hover, .i.open .ib { background: var(--brown); color: #fff; border-color: var(--brown); }
+.ip { display: none; position: absolute; top: calc(100% + 8px); right: -8px; z-index: 40; width: 310px; max-width: calc(100vw - 32px); background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(60,25,25,.18); padding: 12px 14px; font: 400 13px/1.5 var(--sans); text-align: left; white-space: normal; }
+.i.open .ip { display: grid; gap: 8px; }
+@media (hover: hover) { .i:hover .ip { display: grid; gap: 8px; } }
+.ip .en::before, .ip .hi::before { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
+.ip .en::before { content: "English"; } .ip .hi::before { content: "Hinglish"; }
+.ip .hi { padding-top: 8px; border-top: 1px dashed var(--line); }
+.lg td { white-space: normal; vertical-align: top; text-align: left; }
+.lg td:first-child { font-weight: 600; width: 190px; }
+.lg td.hi { color: var(--muted); }
+.lg td.srcc { font-family: var(--mono); font-size: 11.5px; width: 260px; color: var(--brown); }
+.lg th { text-align: left; }
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.flow span.box { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.flow span.box b { display: block; font-size: 13.5px; }
+.flow span.box small { color: var(--muted); }
+.flow .arr { color: var(--muted); font-size: 18px; }
+.warnlist { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13px; }
+footer { padding: 0 0 36px; color: var(--muted); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap headbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><span class="logo-word">Lucira</span><span class="logo-sub">JEWELRY</span></div>
+      <div><h1>DGRP · Lock &amp; Key</h1><p class="subhead">Gold-rate lock plans</p></div>
+    </div>
+    <div class="headright"><span id="readAt">Loading…</span><button class="headbtn" id="refresh" type="button">Refresh</button></div>
+  </div>
+</header>
+<nav class="tabbar" aria-label="Sections"><div class="wrap tabs" id="tabs" role="tablist"></div></nav>
+
+<div class="wrap">
+  <div class="filters" aria-label="Filters">
+    <select class="sel" id="range" aria-label="Enrolled dates">
+      <option value="month">📅 This month</option><option value="today">Today</option><option value="7">Last 7 days</option>
+      <option value="30">Last 30 days</option><option value="all">All time</option><option value="custom">Custom dates…</option>
+    </select>
+    <span class="datebox" id="dates" hidden><input class="inp" type="date" id="from" aria-label="From"> to <input class="inp" type="date" id="to" aria-label="To"></span>
+    <select class="sel" id="type" aria-label="Plan type"><option value="all">Plan type: All</option><option value="gold_diamond">Gold &amp; Diamond (6M)</option><option value="plain_gold">Plain Gold (3M)</option></select>
+    <select class="sel" id="status" aria-label="Status"><option value="all">Status: All</option><option value="active">Active</option><option value="completed">Completed</option><option value="pre_closed">Pre-closed</option><option value="cancelled">Cancelled</option></select>
+    <input class="inp search" id="q" type="search" placeholder="🔍 Plan, order, customer, SKU, city">
+  </div>
+  <div class="bars">
+    <div id="sampleBar" class="samplebar" hidden><b>Sample view.</b> The one example plan from the DGRP schema guide (DGRP-MXN00GEI-247), run through the same SQL. Not live data. <button class="linkbtn" type="button" id="toLive">Back to live data</button></div>
+    <div id="errBar" class="errbar" hidden></div>
+    <div id="emptyBar" class="emptybar" hidden><b>The DGRP tables in <code>lucira_api</code> have no rows yet,</b> so every number is zero. <button class="linkbtn" type="button" id="toSample">See the page with the sample plan</button></div>
+  </div>
+</div>
+
+<main class="wrap" id="main"></main>
+<footer class="wrap">Source: BigQuery <code>lucirajewelry-prod.lucira_api</code> (dgrp_plans, dgrp_pending_orders, dgrp_payment_orders, dgrp_settings), synced every hour from the Lucira backend database. The page reads BigQuery live, cached 5 minutes. Customer mobile numbers are masked and emails are not loaded.</footer>
+<div class="dim" id="dim" hidden></div>
+<aside class="panel" id="panel" hidden aria-label="Plan detail"></aside>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const DAY = 86400000, IST = 19800000;
+const params = new URLSearchParams(location.search);
+let SAMPLE = params.get('sample') === '1';
+let D = null;
+const TABS = [['overview', 'Overview'], ['emis', 'EMIs & Overdue'], ['checkout', 'Checkout'], ['products', 'Products'], ['logic', 'Logic']];
+const st = { tab: 'overview', kpi: params.get('kpi') || '', range: 'month', from: '', to: '', type: 'all', status: 'all', q: '', dueMode: 'overdue', plan: params.get('plan') || '' };
+const h0 = location.hash.slice(1); if (TABS.some(t => t[0] === h0)) st.tab = h0;
+
+// ---------- formatting ----------
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n0 = v => Math.round(+v || 0).toLocaleString('en-IN');
+const inr = v => '₹' + Math.round(+v || 0).toLocaleString('en-IN');
+function inrS(v) { v = +v || 0; const a = Math.abs(v); if (a >= 1e7) return '₹' + (v / 1e7).toFixed(2) + ' Cr'; if (a >= 1e5) return '₹' + (v / 1e5).toFixed(2) + ' L'; return inr(v); }
+const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
+const ts = s => s ? Date.parse(s) : NaN;
+const istDay = t => new Date(t + IST).toISOString().slice(0, 10);
+const istMonth = t => new Date(t + IST).toISOString().slice(0, 7);
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fDay = d => { if (!d) return '–'; const [y, m, dd] = d.split('-'); return +dd + ' ' + MON[m - 1] + ' ' + y; };
+const fDayS = t => isNaN(t) ? '–' : (d => +d.slice(8) + ' ' + MON[+d.slice(5, 7) - 1])(istDay(t));
+const fMonth = m => { const [y, mm] = m.split('-'); return MON[mm - 1] + ' ' + y; };
+const fDT = s => { const t = typeof s === 'number' ? s : ts(s); if (isNaN(t)) return '–'; return fDay(istDay(t)) + ', ' + new Date(t + IST).toISOString().slice(11, 16) + ' IST'; };
+const todayIST = () => istDay(Date.now());
+const TYPE = { gold_diamond: 'Gold & Diamond', plain_gold: 'Plain Gold' };
+const typeName = t => TYPE[t] || (t ? t.replace(/_/g, ' ') : 'Unknown');
+const STATUS = { active: 'Active', completed: 'Completed', pre_closed: 'Pre-closed', cancelled: 'Cancelled' };
+const badge = (s, label) => `<span class="badge b-${esc(s)}">${esc(label || STATUS[s] || s)}</span>`;
+const yes = v => v === true || v === 'true';
+const sum = (a, f) => a.reduce((x, p) => x + (+f(p) || 0), 0);
+const avg = (a, f) => { const v = a.map(f).filter(x => x != null && x !== '' && !isNaN(+x)); return v.length ? v.reduce((s, x) => s + +x, 0) / v.length : NaN; };
+const grp = (arr, kf) => { const m = new Map(); arr.forEach(p => { const k = kf(p); if (!m.has(k)) m.set(k, []); m.get(k).push(p); }); return [...m.entries()]; };
+const stat = (l, v) => `<div class="stat"><span>${l}</span><b>${v}</b></div>`;
+function info(en, hi) { return `<span class="i"><span class="ib" role="button" tabindex="0" aria-label="What is this?">i</span><span class="ip" role="tooltip"><span class="en">${en}</span><span class="hi">${hi}</span></span></span>`; }
+let PREV_LABEL = 'previous';
+function delta(cur, prev, goodWhenUp = true) {
+  if (prev == null) return '';
+  if (!prev && !cur) return `<span class="flat">–</span> vs ${PREV_LABEL}`;
+  if (!prev) return `<span class="${goodWhenUp ? 'up' : 'down'}">▲ new</span> vs ${PREV_LABEL}`;
+  const d = (cur - prev) / Math.abs(prev) * 100, up = d >= 0, good = up === goodWhenUp;
+  return `<span class="${Math.abs(d) < 0.5 ? 'flat' : good ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(Math.round(d))}%</span> vs ${PREV_LABEL}`;
+}
+
+// ---------- data ----------
+async function load(fresh) {
+  $('#readAt').textContent = 'Loading…';
+  $('#errBar').hidden = true;
+  try {
+    const r = await fetch('/api/data?' + (SAMPLE ? 'sample=1&' : '') + (fresh ? 'fresh=1' : ''), { cache: 'no-store' });
+    const j = await r.json();
+    if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+    D = prep(j);
+    const syncs = (j.sync || []).map(s => ts(s.last_sync)).filter(t => !isNaN(t));
+    $('#readAt').textContent = (syncs.length ? 'Last sync ' + fDT(Math.min(...syncs)) + ' · ' : '') + 'Read ' + fDT(j.read_at);
+    $('#readAt').title = 'BigQuery is synced from the backend every hour; the page re-reads BigQuery every 5 minutes.';
+    $('#sampleBar').hidden = !SAMPLE;
+    $('#emptyBar').hidden = SAMPLE || D.plans.length + D.pending.length + D.pay.length > 0;
+    if (SAMPLE && st.range === 'month') { st.range = 'all'; $('#range').value = 'all'; }
+    render();
+  } catch (e) {
+    $('#readAt').textContent = 'Could not load';
+    $('#errBar').hidden = false;
+    $('#errBar').textContent = String(e.message || e);
+  }
+}
+
+function prep(j) {
+  const plans = j.plans.map(p => ({ ...p, t: ts(p.created_at), channel: /^Created via Sales Dashboard/i.test(p.admin_note || '') ? 'sales' : 'web',
+    is_defaulter: yes(p.is_defaulter), is_cancelled: yes(p.is_cancelled), cancel_within_48h: yes(p.cancel_within_48h), is_preclosed: yes(p.is_preclosed) }));
+  const byId = new Map(plans.map(p => [p.id, p]));
+  const inst = j.installments.map(i => ({ ...i, n: +i.n, due: ts(i.due_date), paidT: ts(i.paid_at), plan: byId.get(i.plan_id) }));
+  plans.forEach(p => { p.inst = inst.filter(i => i.plan_id === p.id).sort((a, b) => a.n - b.n); });
+  const pay = j.payment_orders.map(o => ({ ...o, t: ts(o.created_at), paidT: ts(o.consumed_at), paid: yes(o.has_payment), review: yes(o.needs_review), plan: byId.get(o.plan_id) }));
+  plans.forEach(p => { p.attempts = pay.filter(o => o.plan_id === p.id); });
+  const planByOrder = new Map(plans.filter(p => p.advance_razorpay_order_id).map(p => [p.advance_razorpay_order_id, p]));
+  const pending = j.pending_orders.map(o => ({ ...o, t: ts(o.created_at), paidT: ts(o.consumed_at), diamond: yes(o.is_diamond), review: yes(o.needs_review), plan: planByOrder.get(o.razorpay_order_id) }));
+  pending.forEach(o => { o.paid = yes(o.has_payment) || !!o.plan; });
+  plans.forEach(p => { p.checkout = pending.find(o => o.plan === p); });
+  const settings = {}; (j.settings || []).forEach(s => { settings[s.id] = s; });
+  const grace = +(settings['global-dgrp-settings']?.data?.grace_period_days ?? 10);
+  return { plans, byId, inst, pay, pending, settings, grace, sync: j.sync || [] };
+}
+
+// ---------- filters ----------
+function rangeDates() {
+  const t = todayIST();
+  if (st.range === 'custom') return [st.from || '0000-01-01', st.to || '9999-12-31'];
+  if (st.range === 'today') return [t, t];
+  if (st.range === '7' || st.range === '30') return [istDay(Date.now() - (+st.range - 1) * DAY), t];
+  if (st.range === 'month') return [t.slice(0, 8) + '01', t];
+  return ['0000-01-01', '9999-12-31'];
+}
+function prevDates(r) {
+  if (r[0] === '0000-01-01' || r[1] === '9999-12-31') return null;
+  if (st.range === 'month') {
+    const d = new Date(r[0] + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1);
+    const s = d.toISOString().slice(0, 10);
+    let e = new Date(Date.parse(s) + (Date.parse(r[1]) - Date.parse(r[0]))).toISOString().slice(0, 10);
+    const endOfPrev = new Date(Date.parse(r[0]) - DAY).toISOString().slice(0, 10);
+    if (e > endOfPrev) e = endOfPrev;
+    PREV_LABEL = MON[d.getUTCMonth()] + ' 1–' + +e.slice(8);
+    return [s, e];
+  }
+  const len = Math.round((Date.parse(r[1]) - Date.parse(r[0])) / DAY) + 1;
+  PREV_LABEL = len === 1 ? 'day before' : 'previous ' + len + ' days';
+  return [new Date(Date.parse(r[0]) - len * DAY).toISOString().slice(0, 10), new Date(Date.parse(r[0]) - DAY).toISOString().slice(0, 10)];
+}
+const inRange = (t, r) => { if (isNaN(t)) return false; const d = istDay(t); return d >= r[0] && d <= r[1]; };
+function planMatch(p, ignoreStatus) {
+  if (st.type !== 'all' && p.product_type !== st.type) return false;
+  if (!ignoreStatus && st.status !== 'all' && p.status !== st.status) return false;
+  if (st.q) {
+    const hay = [p.plan_code, p.shopify_order_name, p.customer_name, p.sku, p.product_title, p.city, p.mobile].join(' ').toLowerCase();
+    if (!hay.includes(st.q)) return false;
+  }
+  return true;
+}
+const typeOk = o => st.type === 'all' || (st.type === 'gold_diamond' ? o.diamond : !o.diamond);
+function checkoutMatch(o) {
+  if (!typeOk(o)) return false;
+  if (st.q) { const hay = [o.customer_name, o.sku, o.product_title, o.city, o.mobile, o.razorpay_order_id, o.draft_name].join(' ').toLowerCase(); if (!hay.includes(st.q)) return false; }
+  return true;
+}
+
+// ---------- charts ----------
+const tip = $('#tip');
+function showTip(e, html) { tip.innerHTML = html; tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY - h - 10; if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y < 8) y = e.clientY + 16; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+const hideTip = () => { tip.hidden = true; };
+function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; }
+function bars(el, rows, series, fmt, stacked, minMax) {
+  if (!el) return;
+  if (!rows.length || rows.every(r => series.every(s => !r[s.key]))) { el.innerHTML = '<div class="empty">Nothing in the picked dates.</div>'; return; }
+  const W = 640, H = 210, L = 54, R = 8, T = 10, B = 28;
+  const tot = r => stacked ? series.reduce((a, s) => a + (r[s.key] || 0), 0) : Math.max(...series.map(s => r[s.key] || 0));
+  const max = Math.max(minMax || 0, niceMax(Math.max(...rows.map(tot))));
+  const cw = (W - L - R) / rows.length, bw = Math.max(2, Math.min(28, cw - 2));
+  const y = v => T + (H - T - B) * (1 - v / max);
+  let g = '';
+  for (let k = 0; k <= 4; k++) { const v = max * k / 4, yy = y(v); g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}"/><text class="ax" x="${L - 6}" y="${yy + 4}" text-anchor="end">${fmt(v, true)}</text>`; }
+  const every = Math.ceil(rows.length / 8);
+  rows.forEach((r, i) => {
+    const x0 = L + i * cw + (cw - bw) / 2;
+    if (i % every === 0) g += `<text class="ax" x="${x0 + bw / 2}" y="${H - 8}" text-anchor="middle">${esc(r.short || r.label)}</text>`;
+    let base = 0, marks = '';
+    series.forEach(s => {
+      const v = r[s.key] || 0; if (!v) return;
+      const yTop = y(base + v), yBot = y(base), h = Math.max(1, yBot - yTop - (base > 0 ? 2 : 0));
+      marks += `<rect x="${x0}" y="${yTop}" width="${bw}" height="${h}" rx="${Math.min(4, bw / 2)}" fill="${s.color}"/>`;
+      if (stacked) base += v;
+    });
+    g += `<g data-i="${i}"><rect class="hit" x="${L + i * cw}" y="${T}" width="${cw}" height="${H - T - B}"/>${marks}</g>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart">${g}</svg>`;
+  const svg = el.querySelector('svg');
+  svg.addEventListener('mousemove', e => {
+    const gEl = e.target.closest('g[data-i]'); if (!gEl) return hideTip();
+    const r = rows[+gEl.dataset.i];
+    showTip(e, `<b>${esc(r.label)}</b>` + series.map(s => `<br>${esc(s.label)}: ${fmt(r[s.key] || 0)}`).join('') + (r.extra ? '<br>' + r.extra : ''));
+  });
+  svg.addEventListener('mouseleave', hideTip);
+}
+function spark(vals, color) {
+  if (vals.length < 2 || vals.every(v => !v)) return '';
+  const max = Math.max(...vals, 1), n = vals.length;
+  const pts = vals.map((v, i) => `${(i / (n - 1) * 200).toFixed(1)},${(27 - v / max * 24).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 200 30" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke" points="${pts}"/></svg>`;
+}
+function dayRows(r, firstT) {
+  const end = r[1] === '9999-12-31' ? todayIST() : r[1];
+  let start = r[0] === '0000-01-01' ? (isNaN(firstT) || !isFinite(firstT) ? end : istDay(firstT)) : r[0];
+  if (start > end) start = end;
+  const out = []; let t = Date.parse(start + 'T00:00:00Z'); const stop = Date.parse(end + 'T00:00:00Z');
+  while (t <= stop && out.length < 400) { const d = new Date(t).toISOString().slice(0, 10); out.push({ x: d, label: fDay(d), short: +d.slice(8) + ' ' + MON[+d.slice(5, 7) - 1] }); t += DAY; }
+  return out;
+}
+
+// ---------- model ----------
+function opsList() {
+  const ops = [];
+  D.pending.filter(o => o.review && checkoutMatch(o)).forEach(o => ops.push({ t: o.t, what: 'Advance paid, plan not created', ref: o.razorpay_order_id, who: o.customer_name, amt: o.advance_amount, detail: o.review_reason || o.last_error }));
+  D.pay.filter(o => o.review && (!o.plan || planMatch(o.plan, true))).forEach(o => ops.push({ t: o.t, plan: o.plan, what: (o.kind === 'preclose' ? 'Pre-close' : 'EMI ' + (o.installment_number ?? '')) + ' paid, not applied', ref: o.plan?.plan_code || o.plan_id, who: o.plan?.customer_name, amt: o.amount, detail: o.review_reason || o.last_error }));
+  D.plans.filter(p => planMatch(p, true) && +p.sync_errors > 0).forEach(p => ops.push({ t: p.t, plan: p, what: `Shopify payment not recorded (${n0(p.sync_errors)})`, ref: p.plan_code, who: p.customer_name, amt: null, detail: p.last_sync_error }));
+  D.plans.filter(p => planMatch(p, true) && !yes(p.has_shopify_order) && p.status !== 'cancelled').forEach(p => ops.push({ t: p.t, plan: p, what: 'No Shopify order linked', ref: p.plan_code, who: p.customer_name, amt: p.price, detail: '' }));
+  return ops.sort((a, b) => b.t - a.t);
+}
+function model() {
+  const now = Date.now(), graceMs = D.grace * DAY, r = rangeDates(), pr = prevDates(r);
+  const P = D.plans.filter(p => inRange(p.t, r) && planMatch(p));
+  const Pprev = pr ? D.plans.filter(p => inRange(p.t, pr) && planMatch(p)) : null;
+  const PanyStatus = D.plans.filter(p => inRange(p.t, r) && planMatch(p, true));
+  const Pbook = D.plans.filter(p => planMatch(p, true));
+  const active = P.filter(p => p.status === 'active'), cancelled = P.filter(p => p.status === 'cancelled');
+  const openInst = D.inst.filter(i => i.plan && i.plan.status === 'active' && planMatch(i.plan) && i.status !== 'paid' && i.status !== 'cancelled' && !isNaN(i.due));
+  const overdue = openInst.filter(i => i.due < now).sort((a, b) => a.due - b.due);
+  const due7 = openInst.filter(i => i.due >= now && i.due < now + 7 * DAY).sort((a, b) => a.due - b.due);
+  const due30 = openInst.filter(i => i.due >= now && i.due < now + 30 * DAY).sort((a, b) => a.due - b.due);
+  const PO = D.pending.filter(o => inRange(o.t, r) && checkoutMatch(o));
+  return { now, graceMs, r, pr, P, Pprev, PanyStatus, Pbook, active, cancelled, openInst, overdue, due7, due30, PO,
+    abandoned: PO.filter(o => !o.paid).sort((a, b) => b.t - a.t), ops: opsList(),
+    pastGrace: overdue.filter(i => i.due + graceMs < now), defaulters: Pbook.filter(p => p.status === 'active' && p.is_defaulter),
+    paidInst: D.inst.filter(i => i.status === 'paid' && i.plan && P.includes(i.plan)).sort((a, b) => b.paidT - a.paidT) };
+}
+
+// ---------- shared pieces ----------
+const pcells = p => `<td class="l mono">${esc(p.plan_code)}</td><td class="l mono">${esc(p.shopify_order_name || '–')}</td><td class="l">${esc(p.customer_name)}</td><td class="l mono">${esc(p.mobile || '–')}</td><td class="l">${esc(p.city || '–')}</td>`;
+const phead = '<th class="l">Plan</th><th class="l">Order</th><th class="l">Customer</th><th class="l">Mobile</th><th class="l">City</th>';
+const emiState = (i, m) => i.status === 'paid' ? badge('paid', 'Paid') : i.status === 'cancelled' ? badge('cancelled', 'Cancelled') : i.due >= m.now ? badge('due', 'Upcoming') : i.due + m.graceMs < m.now ? badge('grace', 'Past grace') : badge('overdue', 'In grace');
+const src = p => p.channel === 'sales' ? 'Sales Dashboard' : 'Website';
+function planTable(rows, kind) {
+  if (!rows.length) return '<div class="empty">Nothing to show for the picked filters.</div>';
+  const cx = kind === 'cancel';
+  const head = '<th class="l">Enrolled</th>' + phead + '<th class="l">Product</th><th>Price</th>' + (cx
+    ? '<th class="l">Cancelled at</th><th class="l">Reason</th><th class="l">48h</th><th>Fee</th><th>Refund</th>'
+    : '<th>EMI</th><th>EMIs paid</th><th>Paid</th><th>Pending</th><th class="l">Status</th><th class="l">Source</th>');
+  const body = rows.map(p => {
+    const emis = p.inst.filter(i => i.n > 0);
+    return `<tr data-plan="${esc(p.id)}"${st.plan === p.id ? ' class="on"' : ''}><td class="l">${fDayS(p.t)}</td>${pcells(p)}<td class="l wrapc">${esc(p.product_title)}</td><td>${inr(p.price)}</td>` + (cx
+      ? `<td class="l">${fDT(p.cancelled_at)}</td><td class="l">${esc(p.cancel_reason || '–')}</td><td class="l">${p.cancel_within_48h ? 'Yes' : 'No'}</td><td>${inr(p.cancellation_fee)}</td><td>${inr(p.refund_amount)}</td>`
+      : `<td>${inr(p.monthly_installment)}</td><td>${emis.filter(i => i.status === 'paid').length} / ${emis.length || p.tenure || '–'}</td><td>${inr(p.total_paid)}</td><td>${inr(p.amount_pending)}</td><td class="l">${badge(p.status)}${p.is_defaulter ? ' ' + badge('flag', 'Defaulter') : ''}</td><td class="l">${src(p)}</td>`) + '</tr>';
+  }).join('');
+  const total = cx
+    ? `<tr class="total"><td class="l" colspan="7">Total ${n0(rows.length)}</td><td>${inr(sum(rows, p => p.price))}</td><td colspan="3"></td><td>${inr(sum(rows, p => p.cancellation_fee))}</td><td>${inr(sum(rows, p => p.refund_amount))}</td></tr>`
+    : `<tr class="total"><td class="l" colspan="7">Total ${n0(rows.length)}</td><td>${inr(sum(rows, p => p.price))}</td><td></td><td></td><td>${inr(sum(rows, p => p.total_paid))}</td><td>${inr(sum(rows, p => p.amount_pending))}</td><td colspan="2"></td></tr>`;
+  return `<div class="tablewrap"><table><thead><tr>${head}</tr></thead><tbody>${body}${total}</tbody></table></div>`;
+}
+function emiTable(rows, m, paid) {
+  if (!rows.length) return '<div class="empty">Nothing to show for the picked filters.</div>';
+  const head = phead + '<th class="l">EMI</th><th>Amount</th><th class="l">Due date</th>' + (paid ? '<th class="l">Paid at</th><th class="l">Payment id</th>' : '<th>Days late</th><th class="l">State</th>') + '<th class="l">Product</th>';
+  const amt = i => paid ? (i.paid_amount ?? i.amount) : i.amount;
+  const body = rows.slice(0, 500).map(i => {
+    const p = i.plan, late = Math.floor((m.now - i.due) / DAY);
+    return `<tr data-plan="${esc(p.id)}">${pcells(p)}<td class="l">${esc(i.label)}</td><td>${inr(amt(i))}</td><td class="l">${isNaN(i.due) ? '–' : fDay(istDay(i.due))}</td>` +
+      (paid ? `<td class="l">${fDT(i.paid_at)}</td><td class="l mono">${esc(i.payment_id || '–')}</td>` : `<td>${late > 0 ? n0(late) : '–'}</td><td class="l">${emiState(i, m)}${p.is_defaulter ? ' ' + badge('flag', 'Defaulter') : ''}</td>`) +
+      `<td class="l wrapc">${esc(p.product_title)}</td></tr>`;
+  }).join('');
+  return `<div class="tablewrap"><table><thead><tr>${head}</tr></thead><tbody>${body}<tr class="total"><td class="l" colspan="6">Total ${n0(rows.length)}</td><td>${inr(sum(rows, amt))}</td><td colspan="4"></td></tr></tbody></table></div>`;
+}
+function kpiCard(k) {
+  const click = !!k.k, sel = click && (k.sel ?? st.kpi === k.k);
+  const attr = click ? ` role="button" tabindex="0" ${k.attr || 'data-k'}="${k.k}" aria-pressed="${sel}"` : '';
+  return `<div class="kpi${click ? ' click' : ''} ${k.c || ''}${sel ? ' picked' : ''}"${attr}><span class="klabel"><span>${k.l}</span>${k.i ? info(k.i[0], k.i[1]) : ''}</span><span class="kval">${k.v}</span><span class="kfoot">${k.f}</span>${k.s || ''}${click && !k.attr ? `<span class="khint">${sel ? 'Hide list ▴' : 'Show list ▾'}</span>` : ''}</div>`;
+}
+
+// ---------- tabs ----------
+function renderTabs(m) {
+  const counts = { emis: m.overdue.length };
+  $('#tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" class="tab${st.tab === k ? ' on' : ''}" aria-selected="${st.tab === k}" data-tab="${k}">${l}${k in counts ? ` <span class="cnt${counts[k] ? ' r' : ''}">${n0(counts[k])}</span>` : ''}</button>`).join('');
+}
+
+function tabOverview(m) {
+  const { P, Pprev, active, cancelled } = m;
+  const collected = sum(P, p => p.total_paid), refunds = sum(cancelled, p => p.refund_amount), pendingBal = sum(active, p => p.amount_pending);
+  const days = dayRows(m.r, Math.min(...D.plans.map(p => p.t).filter(t => !isNaN(t))));
+  const enrolBy = {}, cxBy = {}, money = {};
+  P.forEach(p => { const d = istDay(p.t); enrolBy[d] = (enrolBy[d] || 0) + 1; if (p.status === 'cancelled') cxBy[d] = (cxBy[d] || 0) + 1; });
+  const addM = (t, k, v) => { if (isNaN(t) || !inRange(t, m.r)) return; const d = istDay(t); money[d] = money[d] || { adv: 0, emi: 0 }; money[d][k] += +v || 0; };
+  D.inst.filter(i => i.status === 'paid' && i.plan && planMatch(i.plan, true)).forEach(i => addM(i.paidT, i.n === 0 ? 'adv' : 'emi', i.paid_amount ?? i.amount));
+  D.pay.filter(o => o.kind === 'preclose' && o.paid && (!o.plan || planMatch(o.plan, true))).forEach(o => addM(o.paidT, 'emi', o.amount));
+  const nextDue = m.openInst.length ? Math.min(...m.openInst.map(i => i.due)) : NaN;
+  const todo = [
+    ['#B3261E', m.overdue.length, `EMI overdue${m.pastGrace.length ? ` · ${n0(m.pastGrace.length)} past ${D.grace}-day grace` : ''}`, sum(m.overdue, i => i.amount), 'emis:overdue'],
+    ['#E07B39', m.due7.length, `EMI agle 7 din mein due${!m.due7.length && !isNaN(nextDue) ? ' · next due ' + fDayS(nextDue) : ''}`, sum(m.due7, i => i.amount), 'emis:next7'],
+    ['#C9A227', m.abandoned.length, 'advance checkout adhoore chhode (follow-up lead)', sum(m.abandoned, o => o.advance_amount), 'checkout'],
+  ];
+  if (m.ops.length) todo.push(['#7A4B4A', m.ops.length, 'payment / order issue, ops ko dekhna hai', sum(m.ops, o => o.amt), 'kpi:ops']);
+  if (m.defaulters.length) todo.push(['#B3261E', m.defaulters.length, 'defaulter plan', sum(m.defaulters, p => p.amount_pending), 'emis:allopen']);
+  const K = [
+    { k: 'enrolled', l: 'Plans enrolled', v: n0(P.length), f: `${delta(P.length, Pprev?.length)}${Pprev ? '<br>' : ''}Website <b>${n0(P.filter(p => p.channel === 'web').length)}</b> · Sales <b>${n0(P.filter(p => p.channel === 'sales').length)}</b> · Booking <b>${inrS(sum(P, p => p.price))}</b>`, s: spark(days.map(d => enrolBy[d.x] || 0), '#9E2A38'),
+      i: ['Plans whose 10% advance was paid in the picked dates. Website = customer paid online; Sales = created by staff from the Sales Dashboard (offline advance).', 'Picked dates mein bane plans. Website = customer ne online pay kiya; Sales = staff ne Sales Dashboard se banaya (offline advance).'] },
+    { k: 'active', l: 'Active', v: n0(active.length), f: `${pct(active.length, P.length)} of plans · still paying EMIs<br>Completed <b>${n0(P.filter(p => p.status === 'completed').length)}</b> · Pre-closed <b>${n0(P.filter(p => p.status === 'pre_closed').length)}</b>`,
+      i: ['Plans enrolled in the picked dates that are still running (status active), i.e. customer is still paying EMIs.', 'Picked dates ke plans jo abhi chal rahe hain (status active), yaani customer abhi EMI bhar raha hai.'] },
+    { k: 'collected', c: 'good', l: 'Collected', v: inrS(collected), f: `${delta(collected, Pprev ? sum(Pprev, p => p.total_paid) : null)}${Pprev ? '<br>' : ''}Net <b>${inrS(collected - refunds)}</b> after refunds`, s: spark(days.map(d => (money[d.x]?.adv || 0) + (money[d.x]?.emi || 0)), '#2E7D55'),
+      i: ['Sum of financials.total_paid (advance + EMIs + pre-close) for these plans, including plans later cancelled. Net takes out refunds.', 'In plans ka total_paid (advance + EMI + pre-close), cancel wale bhi. Net mein refund minus kiya hai.'] },
+    { k: 'pending', c: 'gold', l: 'Still to collect', v: inrS(pendingBal), f: `<b>${n0(active.length)}</b> active plan${active.length === 1 ? '' : 's'} · <b>${n0(m.openInst.filter(i => active.includes(i.plan)).length)}</b> EMIs open${!isNaN(nextDue) ? '<br>Next due <b>' + fDayS(nextDue) + '</b>' : ''}`,
+      i: ['amount_pending on active plans enrolled in the picked dates.', 'Picked dates mein bane active plans ka baaki amount.'] },
+    { k: 'cancelled', c: cancelled.length ? 'bad' : '', l: 'Cancelled', v: n0(cancelled.length), f: `${delta(cancelled.length, Pprev ? Pprev.filter(p => p.status === 'cancelled').length : null, false)}${Pprev ? '<br>' : ''}<b>${inrS(refunds)}</b> refunded · ${pct(cancelled.length, P.length)} of plans`, s: spark(days.map(d => cxBy[d.x] || 0), '#B3261E'),
+      i: ['Plans cancelled among those enrolled in the picked dates. Within 48h = free cancellation, no fee.', 'Picked dates ke plans mein se cancel hue. 48 ghante ke andar = free, koi fee nahi.'] },
+  ];
+  const opsTable = m.ops.length ? `<div class="tablewrap"><table><thead><tr><th class="l">Issue</th><th class="l">Plan / order</th><th class="l">Customer</th><th>Amount</th><th class="l">Date</th><th class="l">Detail</th></tr></thead><tbody>${m.ops.map(o => `<tr${o.plan ? ` data-plan="${esc(o.plan.id)}"` : ''}><td class="l">${badge('flag', o.what)}</td><td class="l mono">${esc(o.ref)}</td><td class="l">${esc(o.who || '–')}</td><td>${o.amt == null ? '–' : inr(o.amt)}</td><td class="l">${fDT(o.t)}</td><td class="l wrapc">${esc(o.detail || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="okbox">✓ Nothing needs attention.</div>';
+  const DR = { enrolled: ['Plans enrolled', planTable(P)], active: ['Active plans', planTable(active)], ops: ['Payment / order issues (all dates)', opsTable], collected: ['Payments received on these plans', emiTable(m.paidInst, m, true)], pending: ['Active plans · balance still to collect', planTable(active)], cancelled: ['Cancelled plans', planTable(cancelled, 'cancel')] };
+  const dr = DR[st.kpi];
+  const html = `<div class="todo"><h3>⚠ Aaj ka kaam</h3>${todo.map(([c, n, t, a, go]) => `<div class="trow${n ? '' : ' zero'}"><span class="dot" style="background:${c}"></span><span><b>${n0(n)}</b> ${t}</span><span class="amt">${inr(a)}</span><button class="linkbtn" type="button" data-go="${go}">List dekho →</button></div>`).join('')}</div>
+    <div class="kpis">${K.map(kpiCard).join('')}</div>
+    ${dr ? `<div class="card drill"><div class="cardhead"><h3>${dr[0]}</h3><button class="dlbtn" type="button" data-close>Close ✕</button></div>${dr[1]}</div>` : ''}
+    <div class="grid2">
+      <div class="card"><h3>Plans enrolled per day</h3><div class="chart" id="chEnrol"></div></div>
+      <div class="card"><h3>Money received per day (₹)</h3><div class="chart" id="chMoney"></div><p class="note">Advances and EMIs marked paid in each plan's installment list (website and Sales Dashboard), plus pre-closures.</p></div>
+    </div>`;
+  const after = () => {
+    bars($('#chEnrol'), days.map(d => ({ ...d, v: enrolBy[d.x] || 0 })), [{ key: 'v', color: 'var(--s1)', label: 'Plans' }], (v, ax) => ax ? n0(v) : n0(v) + ' plans', false, 4);
+    bars($('#chMoney'), days.map(d => ({ ...d, v: (money[d.x]?.adv || 0) + (money[d.x]?.emi || 0), extra: money[d.x] ? `Advance ${inr(money[d.x].adv)} · EMI/pre-close ${inr(money[d.x].emi)}` : '' })), [{ key: 'v', color: 'var(--s1)', label: 'Received' }], (v, ax) => ax ? inrS(v).replace('₹', '') : inr(v));
+  };
+  return [html, after];
+}
+
+function tabEmis(m) {
+  const sched = new Set(m.P.map(p => p.id)), mon = {};
+  const slot = k => (mon[k] = mon[k] || { paid: 0, due: 0, nPaid: 0, nDue: 0 });
+  D.inst.filter(i => sched.has(i.plan_id)).forEach(i => {
+    if (i.status === 'paid' && !isNaN(i.paidT)) { const s = slot(istMonth(i.paidT)); s.paid += +(i.paid_amount ?? i.amount) || 0; s.nPaid++; }
+    else if (i.status !== 'cancelled' && i.status !== 'paid' && !isNaN(i.due) && i.plan.status === 'active') { const s = slot(istMonth(i.due)); s.due += +i.amount || 0; s.nDue++; }
+  });
+  const months = Object.keys(mon).sort(), thisM = istMonth(m.now);
+  const lists = { overdue: m.overdue, next7: m.due7, next30: m.due30, allopen: m.openInst.slice().sort((a, b) => a.due - b.due) };
+  const K = [
+    { k: 'overdue', c: m.overdue.length ? 'bad' : 'good', l: 'Overdue', v: m.overdue.length ? n0(m.overdue.length) : '0 ✓', f: `${inr(sum(m.overdue, i => i.amount))} · past ${D.grace}-day grace <b>${n0(m.pastGrace.length)}</b>`, i: [`Open EMIs on active plans whose due date has passed. Past grace = more than ${D.grace} days late.`, `Active plan ki EMI jiski due date nikal gayi. Past grace = ${D.grace} din se zyada late.`] },
+    { k: 'next7', c: 'gold', l: 'Due next 7 days', v: n0(m.due7.length), f: inr(sum(m.due7, i => i.amount)) },
+    { k: 'next30', l: 'Due next 30 days', v: n0(m.due30.length), f: inr(sum(m.due30, i => i.amount)) + (m.due30.length ? ' · first ' + fDayS(m.due30[0].due) : '') },
+    { k: 'allopen', l: 'All open EMIs', v: n0(m.openInst.length), f: inr(sum(m.openInst, i => i.amount)) + ` · defaulters <b>${n0(m.defaulters.length)}</b>` },
+  ].map(k => ({ ...k, attr: 'data-due', sel: st.dueMode === k.k }));
+  const label = { overdue: 'Overdue EMIs', next7: 'Due in the next 7 days', next30: 'Due in the next 30 days', allopen: 'All open EMIs' }[st.dueMode];
+  const html = `<div class="ph"><h2>EMIs &amp; Overdue</h2><p>Open EMIs on active plans. Enrolment dates are not applied to these lists (an EMI can be due on a plan from any month); type, status and search are. Click a card to change the list.</p></div>
+    <div class="kpis">${K.map(kpiCard).join('')}</div>
+    <div class="card"><div class="cardhead"><h3>Follow-up list · ${label}</h3><div class="seg">${[['overdue', 'Overdue'], ['next7', '7 days'], ['next30', '30 days'], ['allopen', 'All open']].map(([k, l]) => `<button type="button" class="chip${st.dueMode === k ? ' on' : ''}" data-due="${k}">${l} ${n0(lists[k].length)}</button>`).join('')}</div></div>${emiTable(lists[st.dueMode], m)}<p class="note">Click a row to see the customer's full plan.</p></div>
+    <div class="grid2">
+      <div class="card"><h3>Paid vs still due, by month</h3><div class="legend"><span><i style="background:var(--good)"></i>Paid</span><span><i style="background:var(--s2)"></i>Still due</span></div><div class="chart" id="chSched"></div><p class="note">For plans enrolled in the picked dates. Paid in the month it was paid, open EMIs in the month they fall due.</p></div>
+      <div class="card"><h3>Month table</h3><div class="tablewrap" style="max-height:330px"><table><thead><tr><th class="l">Month</th><th>EMIs paid</th><th>Paid ₹</th><th>EMIs open</th><th>Still due ₹</th></tr></thead><tbody>${months.length ? months.map(k => `<tr><td class="l">${fMonth(k)}${k === thisM ? ' ' + badge('open', 'this month') : k < thisM && mon[k].nDue ? ' ' + badge('overdue', 'late') : ''}</td><td>${n0(mon[k].nPaid)}</td><td>${inr(mon[k].paid)}</td><td>${n0(mon[k].nDue)}</td><td>${inr(mon[k].due)}</td></tr>`).join('') + `<tr class="total"><td class="l">Total</td><td>${n0(sum(months, k => mon[k].nPaid))}</td><td>${inr(sum(months, k => mon[k].paid))}</td><td>${n0(sum(months, k => mon[k].nDue))}</td><td>${inr(sum(months, k => mon[k].due))}</td></tr>` : '<tr><td class="l" colspan="5"><div class="empty">No EMIs for these plans.</div></td></tr>'}</tbody></table></div></div>
+    </div>`;
+  return [html, () => bars($('#chSched'), months.map(k => ({ x: k, label: fMonth(k), short: MON[+k.slice(5) - 1] + ' ' + k.slice(2, 4), paid: mon[k].paid, due: mon[k].due })), [{ key: 'paid', color: 'var(--good)', label: 'Paid' }, { key: 'due', color: 'var(--s2)', label: 'Still due' }], (v, ax) => ax ? inrS(v).replace('₹', '') : inr(v), true)];
+}
+
+function tabCheckout(m) {
+  const { PO } = m, paidAdv = PO.filter(o => o.paid);
+  const poIds = new Set(PO.map(o => o.razorpay_order_id));
+  const webPlans = D.plans.filter(p => poIds.has(p.advance_razorpay_order_id));
+  const salesPlans = m.PanyStatus.filter(p => p.channel === 'sales');
+  const steps = [['Checkouts opened', PO.length, sum(PO, o => o.advance_amount)], ['Advance paid', paidAdv.length, sum(paidAdv, o => o.advance_amount)], ['Plans created', webPlans.length, sum(webPlans, p => p.advance_amount)]];
+  const fmax = Math.max(1, ...steps.map(s => s[1]));
+  const PA = D.pay.filter(o => inRange(o.t, m.r) && (!o.plan || planMatch(o.plan, true)));
+  const paidPA = PA.filter(o => o.paid), emiPaid = paidPA.filter(o => o.kind === 'installment'), pcPaid = paidPA.filter(o => o.kind === 'preclose');
+  const ab = m.abandoned;
+  return [`<div class="ph"><h2>Checkout funnel</h2><p>Each time a customer opens Razorpay for the 10% advance on the website a row is saved. Counted by the date the checkout was opened.</p></div>
+    <div class="grid2">
+      <div class="card"><h3>Advance funnel</h3><div class="funnel">${steps.map((s, k) => `<div class="fstep"><span>${s[0]}</span><div class="fbar"><i style="width:${s[1] / fmax * 100}%"></i></div><span class="fv">${n0(s[1])} <small>${k ? pct(s[1], steps[0][1]) + ' · ' : ''}${inr(s[2])}</small></span></div>`).join('')}</div>
+        <p class="note">+ <b>${n0(salesPlans.length)}</b> plan${salesPlans.length === 1 ? '' : 's'} created from the Sales Dashboard in these dates (offline advance, ${inr(sum(salesPlans, p => p.advance_amount))}), not part of this funnel. Flagged for review: <b>${n0(PO.filter(o => o.review).length)}</b>.</p></div>
+      <div class="card"><h3>EMI and pre-closure payment attempts</h3><div class="stats">${stat('Windows opened', n0(PA.length))}${stat('Cleared', `${n0(paidPA.length)} <small style="font-weight:400;color:var(--muted)">${pct(paidPA.length, PA.length)}</small>`)}${stat('Abandoned', `${n0(PA.length - paidPA.length)} · ${inrS(sum(PA.filter(o => !o.paid), o => o.amount))}`)}${stat('EMIs paid', `${n0(emiPaid.length)} · ${inrS(sum(emiPaid, o => o.amount))}`)}${stat('Pre-closures paid', `${n0(pcPaid.length)} · ${inrS(sum(pcPaid, o => o.amount))}`)}${stat('Defaulter surcharge', inr(sum(paidPA, o => o.surcharge)))}</div><p class="note">One EMI can have several attempts; only the one that cleared has a payment id.</p></div>
+    </div>
+    <div class="card"><div class="cardhead"><h3>Abandoned checkouts · follow-up leads (${n0(ab.length)})</h3><button class="dlbtn" type="button" data-csv="abandoned">⬇ Download CSV</button></div>
+      ${ab.length ? `<div class="tablewrap"><table><thead><tr><th class="l">Opened</th><th class="l">Customer</th><th class="l">Mobile</th><th class="l">City</th><th class="l">Product</th><th class="l">SKU</th><th>Product price</th><th>Advance</th><th class="l">Type</th><th class="l">Draft</th></tr></thead><tbody>${ab.slice(0, 500).map(o => `<tr><td class="l">${fDT(o.t)}</td><td class="l">${esc(o.customer_name || '–')}</td><td class="l mono">${esc(o.mobile || '–')}</td><td class="l">${esc(o.city || '–')}</td><td class="l wrapc">${esc(o.product_title || '–')}</td><td class="l mono">${esc(o.sku || '–')}</td><td>${inr(o.product_price)}</td><td>${inr(o.advance_amount)}</td><td class="l">${o.diamond ? 'Gold &amp; Diamond' : 'Plain Gold'}</td><td class="l mono">${esc(o.draft_name || '–')}</td></tr>`).join('')}<tr class="total"><td class="l" colspan="6">Total ${n0(ab.length)}</td><td>${inr(sum(ab, o => o.product_price))}</td><td>${inr(sum(ab, o => o.advance_amount))}</td><td colspan="2"></td></tr></tbody></table></div>` : '<div class="empty">No abandoned checkouts in the picked dates.</div>'}
+      <p class="note">A customer can open the checkout several times, so one person may appear more than once.</p></div>`, null];
+}
+
+function tabProducts(m) {
+  const { P } = m;
+  const grams = sum(P, p => p.metal_weight), rate = avg(P, p => p.locked_gold_rate);
+  const byPur = grp(P, p => p.purity || '–').sort();
+  const mix = grp(P, p => typeName(p.product_type) + '|' + (p.purity || '–')).sort((a, b) => b[1].length - a[1].length);
+  const sk = grp(P, p => p.sku || '–').sort((a, b) => b[1].length - a[1].length || sum(b[1], p => p.price) - sum(a[1], p => p.price)).slice(0, 25);
+  const gd = P.filter(p => p.product_type === 'gold_diamond').length;
+  return [`<div class="ph"><h2>Products &amp; gold</h2><p>What customers are locking, and at what gold rate. Plans enrolled in the picked dates.</p></div>
+    <div class="kpis">
+      ${kpiCard({ c: 'gold', l: 'Gold locked', v: grams.toFixed(2) + ' g', f: `across <b>${n0(P.length)}</b> plans`, i: ['Sum of metal weight on these plans. This is gold the company has promised at the locked rate.', 'In plans ka total gold weight. Is gold ka rate company ne lock kar diya hai.'] })}
+      ${kpiCard({ l: 'Avg locked rate', v: isNaN(rate) ? '–' : inr(rate) + '/g', f: byPur.map(([k, a]) => `${esc(k)} <b>${inr(avg(a, p => p.locked_gold_rate))}</b>`).join(' · ') || '–' })}
+      ${kpiCard({ l: 'Avg ticket', v: P.length ? inrS(sum(P, p => p.price) / P.length) : '–', f: `Booking <b>${inrS(sum(P, p => p.price))}</b>` })}
+      ${kpiCard({ l: 'Gold & Diamond share', v: pct(gd, P.length), f: `Plain Gold <b>${n0(P.length - gd)}</b>` })}
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>By plan type and purity</h3><div class="tablewrap" style="max-height:360px"><table><thead><tr><th class="l">Type</th><th class="l">Purity</th><th>Plans</th><th>Booking ₹</th><th>Avg ₹ / plan</th><th>Gold g</th><th>Locked ₹/g</th></tr></thead><tbody>${mix.length ? mix.map(([k, a]) => { const [t, pu] = k.split('|'); return `<tr><td class="l">${esc(t)}</td><td class="l">${esc(pu)}</td><td>${n0(a.length)}</td><td>${inr(sum(a, p => p.price))}</td><td>${inr(sum(a, p => p.price) / a.length)}</td><td>${sum(a, p => p.metal_weight).toFixed(2)}</td><td>${isNaN(avg(a, p => p.locked_gold_rate)) ? '–' : inr(avg(a, p => p.locked_gold_rate))}</td></tr>`; }).join('') : '<tr><td class="l" colspan="7"><div class="empty">No plans.</div></td></tr>'}</tbody></table></div></div>
+      <div class="card"><h3>Top products</h3><div class="tablewrap" style="max-height:360px"><table><thead><tr><th class="l">Product</th><th class="l">SKU</th><th>Plans</th><th>Cancelled</th><th>Booking ₹</th></tr></thead><tbody>${sk.length ? sk.map(([k, a]) => `<tr><td class="l wrapc">${esc(a[0].product_title)}</td><td class="l mono">${esc(k)}</td><td>${n0(a.length)}</td><td>${n0(a.filter(p => p.status === 'cancelled').length)}</td><td>${inr(sum(a, p => p.price))}</td></tr>`).join('') : '<tr><td class="l" colspan="5"><div class="empty">No plans.</div></td></tr>'}</tbody></table></div></div>
+    </div>`, null];
+}
+
+function tabExits(m) {
+  const { P, cancelled } = m, pre = P.filter(p => p.status === 'pre_closed');
+  const mins = avg(cancelled, p => (ts(p.cancelled_at) - p.t) / 60000);
+  const fmtDur = v => isNaN(v) ? '–' : v < 120 ? Math.round(v) + ' min' : v < 2880 ? (v / 60).toFixed(1) + ' h' : (v / 1440).toFixed(1) + ' days';
+  const gifts = P.filter(p => p.gift_title && p.gift_status && p.gift_status !== 'none');
+  const reasons = grp(cancelled, p => p.cancel_reason || 'Not given').sort((a, b) => b[1].length - a[1].length);
+  const rmax = Math.max(1, ...reasons.map(r => r[1].length));
+  return [`<div class="ph"><h2>Cancellations &amp; pre-closures</h2><p>Who is leaving, why, and how much was refunded. Plans enrolled in the picked dates.</p></div>
+    <div class="kpis">
+      ${kpiCard({ c: cancelled.length ? 'bad' : '', l: 'Cancelled', v: n0(cancelled.length), f: `${pct(cancelled.length, P.length)} of plans` })}
+      ${kpiCard({ l: 'Within 48h (free)', v: n0(cancelled.filter(p => p.cancel_within_48h).length), f: `Fees charged <b>${inr(sum(cancelled, p => p.cancellation_fee))}</b>` })}
+      ${kpiCard({ l: 'Refunded', v: inrS(sum(cancelled, p => p.refund_amount)), f: `avg <b>${fmtDur(mins)}</b> from enrolment to cancel` })}
+      ${kpiCard({ c: 'good', l: 'Pre-closed', v: n0(pre.length), f: `paid <b>${inrS(sum(pre, p => p.preclose_paid))}</b> · gold savings <b>${inr(sum(pre, p => p.gold_savings))}</b>` })}
+      ${kpiCard({ c: 'gold', l: 'Free gifts', v: n0(gifts.length), f: (grp(gifts, p => p.gift_status).map(([k, a]) => `${esc(k)} <b>${n0(a.length)}</b>`).join(' · ') || 'none') + ` · ${inrS(sum(gifts, p => p.gift_value))}` })}
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Cancel reasons</h3>${reasons.length ? `<div class="funnel">${reasons.map(([k, a]) => `<div class="fstep"><span>${esc(k)}</span><div class="fbar"><i style="width:${a.length / rmax * 100}%"></i></div><span class="fv">${n0(a.length)} <small>${inr(sum(a, p => p.refund_amount))} refund</small></span></div>`).join('')}</div>` : '<div class="empty">No cancellations.</div>'}<p class="note">From cancellation.cancel_reason.</p></div>
+      <div class="card"><h3>Pre-closures</h3>${pre.length ? planTable(pre) : '<div class="empty">No plan has been pre-closed yet.</div>'}</div>
+    </div>
+    <div class="card"><h3>Cancelled plans</h3>${planTable(cancelled, 'cancel')}</div>`, null];
+}
+
+function tabOps(m) {
+  const g = D.settings['global-dgrp-settings'], l = D.settings['dgrp_reminder_lease'];
+  const last = l ? ts(l.last_run_at) : NaN, stale = !isNaN(last) && Date.now() - last > 26 * 3600000;
+  const LBL = { enabled: 'Scheme switched on', advance_percentage: 'Advance %', gold_diamond_tenure_months: 'Gold & Diamond tenure (months)', plain_gold_tenure_months: 'Plain Gold tenure (months)', grace_period_days: 'Grace period (days)', free_gift_title: 'Free gift', free_gift_value: 'Free gift value (₹)' };
+  const show = v => v === true ? 'Yes' : v === false ? 'No' : typeof v === 'object' ? esc(JSON.stringify(v)) : esc(v);
+  return [`<div class="ph"><h2>Ops checks</h2><p>Where a person needs to step in: money taken but plan not created, an EMI not written to the Shopify order, or a plan with no Shopify order. All dates.</p></div>
+    ${m.ops.length ? `<div class="tablewrap"><table><thead><tr><th class="l">Issue</th><th class="l">Plan / order</th><th class="l">Customer</th><th>Amount</th><th class="l">Date</th><th class="l">Detail</th></tr></thead><tbody>${m.ops.map(o => `<tr${o.plan ? ` data-plan="${esc(o.plan.id)}"` : ''}><td class="l">${badge('flag', o.what)}</td><td class="l mono">${esc(o.ref)}</td><td class="l">${esc(o.who || '–')}</td><td>${o.amt == null ? '–' : inr(o.amt)}</td><td class="l">${fDT(o.t)}</td><td class="l wrapc">${esc(o.detail || '')}</td></tr>`).join('')}</tbody></table></div>` : '<div class="okbox">✓ Abhi kuch bhi atka nahi hai. Nothing needs attention.</div>'}
+    <div class="grid2">
+      <div class="card"><h3>Daily reminder job (09:00 IST)</h3><div class="stats">${stat('Last run', l ? fDT(l.last_run_at) : 'Not run yet')}${stat('State', l ? (isNaN(last) ? '–' : stale ? badge('overdue', 'Missed a day') : badge('paid', 'On time')) : '–')}${stat('Lease ends', l ? fDT(l.expires_at) : '–')}</div><p class="note">WebEngage EMI reminders go out once a day; the lease row stops two servers sending the same reminder.</p></div>
+      <div class="card"><h3>Global rules</h3>${g ? `<dl class="kv">${Object.entries(g.data || {}).map(([k, v]) => `<dt>${esc(LBL[k] || k)}</dt><dd>${show(v)}</dd>`).join('')}<dt>Last changed</dt><dd>${fDT(g.updated_at)}</dd></dl>` : `<div class="stats">${stat('Settings row', 'Missing')}${stat('Grace period', D.grace + ' days (default)')}</div><p class="note">dgrp_settings has no rows yet, so the page assumes a ${D.grace}-day grace period.</p>`}</div>
+    </div>`, null];
+}
+
+function tabPlans(m) {
+  return [`<div class="cardhead"><div class="ph"><h2>All plans</h2><p>Plans enrolled in the picked dates. Click any row to open the full plan on the right.</p></div><button class="dlbtn" type="button" data-csv="plans">⬇ Download CSV</button></div>${planTable(m.P.slice().sort((a, b) => b.t - a.t))}`, null];
+}
+
+// ---------- side panel ----------
+function renderPanel(m) {
+  const p = st.plan && D.byId.get(st.plan);
+  $('#panel').hidden = $('#dim').hidden = !p;
+  if (!p) return;
+  const ev = [];
+  if (p.checkout && !isNaN(p.checkout.t)) ev.push({ t: p.checkout.t, cls: 'done', h: `Advance checkout opened <small>${inr(p.checkout.advance_amount)} · ${esc(p.checkout.draft_name || '')}</small>` });
+  else ev.push({ t: p.t, cls: 'done', h: `Plan created${p.channel === 'sales' ? ' from Sales Dashboard' : ''}` });
+  p.inst.forEach(i => {
+    if (i.status === 'paid') ev.push({ t: isNaN(i.paidT) ? i.due : i.paidT, cls: 'done', h: `${esc(i.label)} paid <b>${inr(i.paid_amount ?? i.amount)}</b> <small class="mono">${esc((i.payment_id || '').slice(0, 14))}</small>` });
+    else if (i.status === 'cancelled') ev.push({ t: i.due, cls: 'miss', h: `<small>${esc(i.label)} ${inr(i.amount)} · cancelled</small>` });
+    else ev.push({ t: i.due, cls: i.due < m.now ? 'bad' : '', h: `${esc(i.label)} <b>${inr(i.amount)}</b> ${emiState(i, m)}` });
+  });
+  p.attempts.filter(o => !o.paid).forEach(o => ev.push({ t: o.t, cls: 'miss', h: `<small>${o.kind === 'preclose' ? 'Pre-close' : 'EMI ' + (o.installment_number ?? '')} payment window opened, not paid · ${inr(o.amount)}</small>` }));
+  if (p.status === 'cancelled' && !isNaN(ts(p.cancelled_at))) ev.push({ t: ts(p.cancelled_at), cls: 'bad', h: `Cancelled · ${esc(p.cancel_reason || '')} · ${p.cancel_within_48h ? 'within 48h' : 'after 48h'} · refund <b>${inr(p.refund_amount)}</b>` });
+  if (p.is_preclosed && !isNaN(ts(p.preclosed_at))) ev.push({ t: ts(p.preclosed_at), cls: 'done', h: `Pre-closed · paid <b>${inr(p.preclose_paid)}</b> · savings ${inr(p.gold_savings)}` });
+  ev.sort((a, b) => (a.t || 0) - (b.t || 0));
+  const late = p.status === 'active' && p.inst.some(i => i.status !== 'paid' && i.status !== 'cancelled' && i.due < m.now);
+  const kv = [
+    ['Ship to', `${esc(p.city || '')} ${esc(p.state || '')} ${esc(p.pincode || '')} · ${esc(p.delivery_method || '–')}`],
+    ['Metal', `${esc(p.purity || '')} ${esc(p.metal_color || '')} · ${p.metal_weight ?? '–'} g${p.diamond_carat ? ' · ' + p.diamond_carat + ' ct' : ''}`],
+    ['Locked rate', p.locked_gold_rate ? inr(p.locked_gold_rate) + '/g' : '–'],
+    ['Plan', `${inr(p.advance_amount)} advance + ${p.tenure || '–'} × ${inr(p.monthly_installment)}`],
+    ['Free gift', p.gift_title ? `${esc(p.gift_title)} (${inr(p.gift_value)}) · ${esc(p.gift_status || '')}` : '–'],
+    ['Reminders sent', n0(p.reminders_sent)], ['Source', src(p)],
+  ];
+  if (p.admin_note) kv.push(['Admin note', esc(p.admin_note)]);
+  if (+p.sync_errors) kv.push(['Shopify sync', `${n0(p.sync_errors)} error(s): ${esc(p.last_sync_error || '')}`]);
+  $('#panel').innerHTML = `<div class="phead"><b>${esc(p.plan_code)}</b><button class="xclose" type="button" data-close-panel aria-label="Close">✕</button></div>
+    <div><p class="ptitle">${esc(p.customer_name)} · <span class="mono">${esc(p.mobile || '')}</span> · ${esc(p.city || '')}</p><p class="note" style="margin:2px 0 0">${esc(p.product_title)} · ${esc(p.purity || '')} · ${p.metal_weight ?? '–'} g · ${src(p)} · order ${esc(p.shopify_order_name || '–')}</p></div>
+    <div>${badge(p.status)} ${p.status === 'active' ? (late ? badge('overdue', 'Late') : badge('paid', 'On time')) : ''} ${p.is_defaulter ? badge('flag', 'Defaulter') : ''}</div>
+    <div class="money3"><div>Price<b>${inr(p.price)}</b></div><div>Paid<b>${inr(p.total_paid)}</b></div><div>Pending<b>${inr(p.amount_pending)}</b></div></div>
+    <b>Timeline</b><div class="tl">${ev.map(e => `<div class="${e.cls}">${isNaN(e.t) ? '' : fDayS(e.t) + ' · '}${e.h}</div>`).join('')}</div>
+    <b>Details</b><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+}
+
+// ---------- render ----------
+function tabLogic(m) {
+  const syncs = D.sync || [];
+  const sec = (title, rows) => `<div class="card"><h3>${title}</h3><div class="tablewrap" style="max-height:none"><table class="lg"><thead><tr><th>Number</th><th>How it is calculated (English)</th><th>Hinglish</th><th>Source</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="hi">${r[2]}</td><td class="srcc">${r[3]}</td></tr>`).join('')}</tbody></table></div></div>`;
+  return [`<div class="ph"><h2>Logic</h2><p>Where every number on this dashboard comes from and how it is worked out. Har number kahan se aata hai aur kaise banta hai.</p></div>
+  <div class="card"><h3>Data flow</h3>
+    <div class="flow"><span class="box"><b>Website / Sales Dashboard</b><small>customer locks a product, pays 10% advance</small></span><span class="arr">→</span>
+      <span class="box"><b>Lucira backend Postgres</b><small>4 DGRP tables, updated live</small></span><span class="arr">→</span>
+      <span class="box"><b>BigQuery lucira_api</b><small>copied every hour + nightly</small></span><span class="arr">→</span>
+      <span class="box"><b>This dashboard</b><small>reads BigQuery, 5-minute cache</small></span></div>
+    <p class="note">Last sync per table: ${syncs.length ? syncs.map(x => `<b>${esc(x.table_name)}</b> ${fDT(x.last_sync)}`).join(' · ') : 'not available'}. "Refresh" in the header skips the 5-minute cache. Times are IST.</p>
+  </div>
+  <div class="card"><h3>The 4 tables</h3><div class="tablewrap" style="max-height:none"><table class="lg"><thead><tr><th>Table</th><th>One row is</th><th>Hinglish</th><th>Used for</th></tr></thead><tbody>
+    <tr><td class="mono">dgrp_plans</td><td>One enrolled plan. JSON columns hold customer, product, financials, the installment list, cancellation, pre-closure and free gift.</td><td class="hi">Ek plan = ek row. Customer, product, paisa, EMI list sab isi mein.</td><td>All plan counts, money, EMIs, products</td></tr>
+    <tr><td class="mono">dgrp_pending_orders</td><td>One 10% advance checkout opened on Razorpay (paid or not). Price and gold rate are locked here.</td><td class="hi">Website pe advance ka Razorpay jitni baar khula, utni rows.</td><td>Checkout funnel, abandoned leads</td></tr>
+    <tr><td class="mono">dgrp_payment_orders</td><td>One EMI or pre-closure payment window. Every time the window opens a new row is saved; only the paid one has a payment id.</td><td class="hi">EMI / pre-close ka payment window har baar khulne pe ek row.</td><td>EMI payment attempts, surcharge, pre-closures</td></tr>
+    <tr><td class="mono">dgrp_settings</td><td>Global rules (advance %, tenure, grace days, free gift) and the daily 09:00 reminder lease.</td><td class="hi">Scheme ke rules aur reminder job ka status.</td><td>Grace period (default ${D.grace} days if empty)</td></tr>
+  </tbody></table></div></div>
+  ${sec('Filters', [
+    ['Enrolled dates', 'Plans are picked by dgrp_plans.created_at (IST). Checkouts by the date the checkout was opened. Default is This month.', 'Plan kab bana uski date pe filter. Default: is mahine.', 'dgrp_plans.created_at'],
+    ['Plan type', 'Gold & Diamond = product.product_type gold_diamond (6 months). Plain Gold = plain_gold (3 months). Checkouts use is_diamond.', 'Gold & Diamond 6 mahine, Plain Gold 3 mahine.', 'product.product_type · is_diamond'],
+    ['Status', 'active, completed, pre_closed, cancelled, as set by the backend.', 'Backend jo status deta hai wahi.', 'dgrp_plans.status'],
+    ['Search', 'Matches plan code, order number, customer name, SKU, product name, city or masked mobile.', 'Plan code, order, naam, SKU, city kuch bhi likho.', '—'],
+    ['Comparison (▲ ▼)', 'Same filters on the period just before. For This month it is the same days of last month (e.g. Nov 1–17). "new" = nothing in that earlier period.', 'Pichhle mahine ke utne hi dino se tulna.', '—'],
+  ])}
+  ${sec('Overview', [
+    ['Plans enrolled', 'Count of plans created in the picked dates. Website = created from an online advance; Sales = admin_note starts "Created via Sales Dashboard" (staff took the advance offline). Booking = sum of locked product price.', 'Bane hue plans. Sales = staff ne Sales Dashboard se banaya.', 'dgrp_plans · financials.original_product_price · admin_note'],
+    ['Active', 'Plans in the picked dates whose status is active (customer still paying).', 'Jo plan abhi chal rahe hain.', 'dgrp_plans.status'],
+    ['Collected', 'Sum of financials.total_paid (advance + EMIs + pre-close) for plans in the picked dates, cancelled ones included. Net = collected minus refunds.', 'Ab tak aaya paisa; Net mein refund minus.', 'financials.total_paid · cancellation.refund_amount'],
+    ['Still to collect', 'Sum of financials.amount_pending on active plans. Next due = earliest open EMI.', 'Active plans ka baaki paisa.', 'financials.amount_pending'],
+    ['Cancelled', 'Plans with status cancelled. Within 48h = free cancellation (no fee).', 'Cancel hue plan; 48 ghante ke andar free.', 'cancellation.within_48h · refund_amount'],
+    ['Plans enrolled per day', 'Plans by created date (IST).', 'Roz kitne plan bane.', 'dgrp_plans.created_at'],
+    ['Money received per day', 'Every installment marked paid, on its paid_at date (advance = installment 0), plus paid pre-closure orders. Counts offline (UPI) payments too.', 'Roz kitna paisa aaya, EMI list ki paid date se.', 'installments[].paid_at · dgrp_payment_orders (preclose)'],
+    ['Aaj ka kaam', 'Overdue EMIs, EMIs due in 7 days, abandoned advance checkouts in the picked dates, payment/order issues and defaulter plans. "List dekho" opens the list.', 'Aaj kya follow-up karna hai.', 'all 3 tables'],
+  ])}
+  ${sec('EMIs & Overdue', [
+    ['Open EMI', 'An installment on an active plan whose status is not paid and not cancelled.', 'Active plan ki EMI jo abhi bhari nahi gayi.', 'installments[].status'],
+    ['Overdue', 'Open EMI whose due_date has passed. Enrolment date filter is not applied here, because an EMI can fall due on a plan from any month.', 'Due date nikal gayi aur EMI nahi bhari.', 'installments[].due_date'],
+    ['Past grace', `Overdue by more than the grace period (${D.grace} days, from dgrp_settings.grace_period_days; 10 if the settings row is empty).`, `${D.grace} din se zyada late.`, 'dgrp_settings.data.grace_period_days'],
+    ['Due next 7 / 30 days', 'Open EMIs with due date from now up to 7 or 30 days ahead.', 'Aane wale dino mein due EMIs.', 'installments[].due_date'],
+    ['Defaulters', 'Active plans the backend has flagged is_defaulter. A defaulter pays at the higher of locked and today\'s gold rate (default_rate_surcharge).', 'Backend ne defaulter mark kiya.', 'dgrp_plans.is_defaulter'],
+    ['Paid vs still due by month', 'For plans enrolled in the picked dates: paid installments in the month they were paid (green), open installments in the month they fall due (blue). Cancelled EMIs are left out.', 'Har mahine kitna aaya (hara) aur kitna baaki (neela).', 'installments[]'],
+  ])}
+  ${sec('Checkout', [
+    ['Checkouts opened', 'Rows in dgrp_pending_orders created in the picked dates (website only).', 'Website pe advance ka checkout kitni baar khula.', 'dgrp_pending_orders.created_at'],
+    ['Advance paid', 'Checkout has a Razorpay payment id, or a plan was created from it (plan.advance_razorpay_order_id).', 'Jis checkout pe paisa aaya.', 'razorpay_payment_id · advance_razorpay_order_id'],
+    ['Plans created', 'Plans linked to these checkouts. Sales Dashboard plans have no checkout and are shown separately.', 'Checkout se bane plans.', 'dgrp_plans.advance_razorpay_order_id'],
+    ['Abandoned (leads)', 'Checkouts not paid and with no plan. One person can open checkout many times, so names can repeat.', 'Checkout khola par pay nahi kiya: follow-up lead.', 'dgrp_pending_orders'],
+    ['EMI payment attempts', 'dgrp_payment_orders in the picked dates. Cleared = has payment id. Surcharge = default_rate_surcharge on cleared ones.', 'EMI ka payment window kitni baar khula, kitna clear hua.', 'dgrp_payment_orders'],
+  ])}
+  ${sec('Products', [
+    ['Gold locked', 'Sum of product.metal_weight (grams) on plans in the picked dates.', 'Kitna gold lock hua.', 'product.metal_weight'],
+    ['Avg locked rate', 'Average financials.locked_gold_rate (₹/g), also split by purity.', 'Average lock rate.', 'financials.locked_gold_rate'],
+    ['Avg ticket', 'Booking value divided by number of plans.', 'Ek plan ki average value.', 'financials.original_product_price'],
+    ['By type / purity, Top products', 'Plans grouped by product_type + metal_purity, and by SKU.', 'Product aur purity ke hisaab se.', 'product.sku · metal_purity'],
+  ])}
+  <div class="card"><h3>Good to know</h3><ul class="warnlist">
+    <li>Customer mobile numbers are masked (e.g. 99xxxxx489) and email is never loaded. Mobile masked rehta hai, email aata hi nahi.</li>
+    <li>Plans created from the Sales Dashboard have no website checkout, so they are not in the checkout funnel.</li>
+    <li>Test plans or test checkouts in the backend are counted like real ones until they are removed there.</li>
+    <li>dgrp_settings is ${D.settings['global-dgrp-settings'] ? 'filled' : 'empty right now, so grace period uses the default 10 days'}.</li>
+    <li>BigQuery is about an hour behind the backend at most.</li>
+  </ul></div>`, null];
+}
+
+const VIEWS = { logic: tabLogic, overview: tabOverview, emis: tabEmis, checkout: tabCheckout, products: tabProducts, exits: tabExits, ops: tabOps, plans: tabPlans };
+let lastModel = null;
+function render() {
+  $('#dates').hidden = st.range !== 'custom';
+  if (!D) { $('#tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" class="tab${st.tab === k ? ' on' : ''}">${l}</button>`).join(''); return; }
+  const m = lastModel = model();
+  renderTabs(m);
+  const [html, after] = VIEWS[st.tab](m);
+  $('#main').innerHTML = `<div class="page">${html}</div>`;
+  if (after) after();
+  renderPanel(m);
+}
+
+// ---------- events ----------
+$('#range').addEventListener('change', e => { st.range = e.target.value; if (st.range !== 'custom') st.from = st.to = ''; render(); });
+$('#from').addEventListener('change', e => { st.from = e.target.value; render(); });
+$('#to').addEventListener('change', e => { st.to = e.target.value; render(); });
+$('#type').addEventListener('change', e => { st.type = e.target.value; render(); });
+$('#status').addEventListener('change', e => { st.status = e.target.value; render(); });
+let qT; $('#q').addEventListener('input', e => { clearTimeout(qT); qT = setTimeout(() => { st.q = e.target.value.trim().toLowerCase(); render(); }, 200); });
+function goTab(t) { st.tab = t; st.kpi = ''; history.replaceState(null, '', location.pathname + location.search + '#' + t); render(); window.scrollTo({ top: 0 }); }
+document.addEventListener('click', e => {
+  const ib = e.target.closest('.ib');
+  document.querySelectorAll('.i.open').forEach(x => { if (!ib || x !== ib.parentElement) x.classList.remove('open'); });
+  if (ib) { ib.parentElement.classList.toggle('open'); e.stopPropagation(); return; }
+  if (e.target.closest('.ip')) return;
+  const tb = e.target.closest('[data-tab]'); if (tb) { goTab(tb.dataset.tab); return; }
+  const go = e.target.closest('[data-go]'); if (go) { const [t, mode] = go.dataset.go.split(':'); if (t === 'kpi') { st.tab = 'overview'; st.kpi = mode; render(); return; } if (mode) st.dueMode = mode; goTab(t); return; }
+  const k = e.target.closest('[data-k]'); if (k) { st.kpi = st.kpi === k.dataset.k ? '' : k.dataset.k; render(); return; }
+  const dm = e.target.closest('[data-due]'); if (dm) { st.dueMode = dm.dataset.due; render(); return; }
+  if (e.target.closest('[data-close]')) { st.kpi = ''; render(); return; }
+  if (e.target.closest('[data-close-panel]') || e.target.id === 'dim') { st.plan = ''; render(); return; }
+  const row = e.target.closest('tr[data-plan]'); if (row) { st.plan = row.dataset.plan; render(); return; }
+  const c = e.target.closest('[data-csv]'); if (c) downloadCsv(c.dataset.csv);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && st.plan) { st.plan = ''; render(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && (e.target.classList.contains('ib') || e.target.classList.contains('click'))) { e.preventDefault(); e.target.click(); }
+});
+$('#refresh').addEventListener('click', () => load(true));
+$('#toSample').addEventListener('click', () => { SAMPLE = true; history.replaceState(null, '', '?sample=1' + location.hash); load(); });
+$('#toLive').addEventListener('click', () => { SAMPLE = false; history.replaceState(null, '', location.pathname + location.hash); load(); });
+function downloadCsv(which) {
+  if (!D || !lastModel) return;
+  const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  let cols, rows;
+  if (which === 'abandoned') { cols = ['created_at', 'customer_name', 'mobile', 'city', 'product_title', 'sku', 'product_price', 'advance_amount', 'tenure_months', 'draft_name', 'razorpay_order_id']; rows = lastModel.abandoned; }
+  else { cols = ['plan_code', 'shopify_order_name', 'created_at', 'status', 'customer_name', 'mobile', 'city', 'state', 'product_title', 'sku', 'product_type', 'purity', 'metal_weight', 'diamond_carat', 'price', 'locked_gold_rate', 'advance_amount', 'tenure', 'monthly_installment', 'total_paid', 'amount_pending', 'is_defaulter', 'cancelled_at', 'refund_amount', 'preclosed_at', 'channel']; rows = lastModel.P; }
+  const csv = [cols.join(',')].concat(rows.map(p => cols.map(c => q(p[c])).join(','))).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `dgrp-${which}-${todayIST()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+render();
+load();
+})();
+</script>
+</body>
+</html>
