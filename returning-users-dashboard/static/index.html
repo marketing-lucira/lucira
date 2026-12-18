@@ -1,0 +1,1867 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Returning Users · Lucira</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23A67B7C'/%3E%3Cpath d='M7 5h10l3 5-8 10-8-10z' fill='none' stroke='%23FFFFFF' stroke-width='1.4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="/static/dash.js?v=4"></script>
+</head>
+<body>
+<div id="dash-root">
+<style>
+:root { --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --font-anthropic-serif: Georgia, serif; }
+html, body { margin: 0; padding: 0; background: #FBF6F2; min-height: 100%; }
+#dash-root { min-height: 100vh; }
+/* Layout: Store360-style mauve header bar with a white logo tile, then a white filter panel (dates, quick ranges,
+   compare, draggable day ribbon), a blue status banner with the takeaway, and tinted KPI cards; detail sections follow. */
+.lr {
+  --lr-bg: #FBF6F2; --lr-paper: #FFFFFF; --lr-ink: #34272A; --lr-muted: #7B6B6D; --lr-line: #EFE4DF;
+  --lr-brown: #7A4B4A; --lr-brown-2: #8E5E5D; --lr-head: #A67B7C;
+  --lr-accent: #9E2A38; --lr-blush: #FBEDEE;
+  --lr-gold: #C08A3E; --lr-good: #2E7D55; --lr-bad: #B3261E; --lr-good-bg: #E3F3EA; --lr-bad-bg: #FBE3E4;
+  --lr-hero-ink: #FFFFFF; --lr-hero-muted: #F6E8E6; --lr-hero-line: rgba(255,255,255,.3);
+  --lr-info-bg: #E9F1F9; --lr-info-ink: #1E3A5C;
+  --lr-tint-bad: #FBE6E8; --lr-tint-good: #E4F3EA; --lr-tint-neutral: #ECF1FA;
+  --lr-logo-bg: #FFFFFF; --lr-logo-ink: #8A5A59;
+  --lr-rib-lo: #EBD3CF; --lr-rib-hi: #8E2E3C;
+  --lr-c1: #9E2A38; --lr-c2: #C08A3E; --lr-c3: #2F4F7F; --lr-c4: #C9A9A6;
+  --lr-display: 'Jost', var(--font-anthropic-sans), Futura, 'Century Gothic', system-ui, sans-serif;
+  --lr-sans: 'Jost', var(--font-anthropic-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --lr-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  background: var(--lr-bg); color: var(--lr-ink); font-family: var(--lr-sans); font-size: 14px; line-height: 1.5;
+  color-scheme: light;
+}
+.lr *, .lr *::before, .lr *::after { box-sizing: border-box; }
+.lr [hidden] { display: none !important; }
+.lr-probe { position: absolute; width: 1px; height: 1px; overflow: hidden; background: var(--color-bg); pointer-events: none; opacity: 0; }
+.lr-wrap { max-width: 1280px; margin: 0 auto; padding-inline: clamp(16px, 3vw, 32px); }
+.lr-num { font-variant-numeric: tabular-nums; }
+
+/* Header bar */
+.lr-hero { background: var(--lr-head); color: var(--lr-hero-ink); padding-block: 14px; }
+.lr-headbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.lr-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.lr-logo { flex: none; background: var(--lr-logo-bg); color: var(--lr-logo-ink); border-radius: 10px; padding: 7px 16px 6px; display: grid; justify-items: center; line-height: 1; box-shadow: 0 2px 6px rgba(60,25,25,.12); }
+.lr-logo-word { font-family: Didot, 'Bodoni 72', Georgia, 'Times New Roman', serif; font-size: 24px; letter-spacing: .01em; }
+.lr-logo-sub { font-size: 8.5px; letter-spacing: .38em; margin-top: 3px; padding-left: .38em; }
+.lr-brand-text { min-width: 0; }
+.lr-title { font-family: var(--lr-display); font-weight: 600; font-size: clamp(20px, 2.4vw, 26px); line-height: 1.15; margin: 0; letter-spacing: .005em; }
+.lr-subhead { margin: 3px 0 0; font-size: 13.5px; color: var(--lr-hero-muted); }
+.lr-headright { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 13px; color: var(--lr-hero-muted); }
+.lr-built { font-variant-numeric: tabular-nums; }
+.lr-headpill { background: var(--lr-logo-bg); color: var(--lr-logo-ink); border-radius: 999px; padding: 7px 16px; font-weight: 600; font-size: 13.5px; }
+
+/* Filter panel, banner, definition */
+.lr-top { display: grid; gap: 14px; padding-block: 20px 0; }
+.lr-panel { background: var(--lr-paper); border: 1px solid var(--lr-line); border-radius: 16px; padding: 18px clamp(14px, 2vw, 22px); display: grid; gap: 14px; box-shadow: 0 1px 2px rgba(60,25,25,.04), 0 8px 24px rgba(60,25,25,.05); min-width: 0; }
+.lr-frow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.lr-flabel { width: 104px; flex: none; font-weight: 600; font-size: 13.5px; color: var(--lr-ink); }
+@media (max-width: 560px) { .lr-flabel { width: 100%; } }
+.lr-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lr-hchip { appearance: none; border: 1px solid var(--lr-brown); background: var(--lr-paper); color: var(--lr-ink); font: 500 14px/1 var(--lr-sans); padding: 10px 16px; border-radius: 10px; cursor: pointer; }
+.lr-hchip:hover { background: var(--lr-blush); }
+.lr-hchip.is-on { background: var(--lr-brown); color: var(--lr-hero-ink); }
+.lr-hchip:focus-visible, .lr-chip:focus-visible, .lr-sort:focus-visible, .lr-seg button:focus-visible, .lr-date input:focus-visible, .lr-reset:focus-visible { outline: 2px solid var(--lr-accent); outline-offset: 2px; }
+.lr-date { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--lr-muted); }
+.lr-date input { font: 500 15px var(--lr-sans); color: var(--lr-ink); background: var(--lr-paper); border: 1px solid var(--lr-line); border-radius: 10px; padding: 9px 12px; }
+.lr-ribbon-box { display: grid; gap: 4px; min-width: 0; flex: 1 1 320px; }
+.lr-ribbon-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; font-size: 12.5px; color: var(--lr-muted); }
+.lr-ribbon { position: relative; min-height: 92px; }
+.lr-ribbon svg { display: block; width: 100%; touch-action: none; cursor: crosshair; }
+.lr-readout { font-size: 13px; color: var(--lr-ink); min-height: 1.5em; font-variant-numeric: tabular-nums; }
+.lr-cmpnote { margin: 0; padding-top: 12px; border-top: 1px solid var(--lr-line); font-size: 13.5px; color: var(--lr-muted); }
+.lr-cmpnote b { color: var(--lr-ink); font-weight: 500; }
+.lr-legend-sw { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lr-legend-sw i { display: inline-block; width: 46px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--lr-rib-lo), var(--lr-rib-hi)); }
+.lr-banner { background: var(--lr-info-bg); color: var(--lr-info-ink); border-radius: 12px; padding: 14px 18px; }
+.lr-take { margin: 0; font-size: 15px; line-height: 1.6; text-wrap: pretty; }
+.lr-take b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.lr-defn { display: flex; gap: 10px; align-items: flex-start; background: var(--lr-blush); color: var(--lr-ink); border-radius: 12px; padding: 11px 16px; font-size: 13.5px; }
+.lr-defn strong { font-weight: 600; color: var(--lr-accent); }
+.lr-defn svg { flex: none; width: 15px; height: 15px; margin-top: 3px; color: var(--lr-accent); }
+.lr-reset { appearance: none; background: none; border: 0; color: var(--lr-brown); font: 500 13.5px var(--lr-sans); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px; }
+
+.lr-kpi-sub { margin: 0; font-size: 12.5px; color: var(--lr-muted); font-variant-numeric: tabular-nums; }
+.lr-kpi-sub b { color: var(--lr-ink); font-weight: 600; }
+.lr-allusers { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; font-size: 12.5px; color: var(--lr-muted); padding: 8px 10px; background: rgba(255,255,255,.65); border: 1px dashed var(--lr-line); border-radius: 10px; font-variant-numeric: tabular-nums; }
+.lr-allusers b { font-size: 15px; color: var(--lr-ink); font-weight: 600; }
+.lr-srcpick { display: grid; gap: 5px; font-size: 12.5px; color: var(--lr-muted); font-weight: 500; min-width: 0; max-width: 100%; }
+.lr-select { background-color: var(--lr-paper); color: var(--lr-ink); border: 1px solid var(--lr-line); border-radius: 10px; font: 500 14px var(--lr-sans); min-width: min(280px, 100%); max-width: 100%; height: 42px; }
+.lr-ptable th.lr-th { padding: 11px 10px; }
+.lr-ptablewrap { max-height: 640px; }
+.lr-expand { appearance: none; border: 0; background: none; font: 600 14px var(--lr-sans); color: var(--lr-ink); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; }
+.lr-expand:focus-visible { outline: 2px solid var(--lr-accent); outline-offset: 2px; border-radius: 4px; }
+.lr-caret { display: inline-block; width: 12px; font-size: 18px; line-height: 1; color: var(--lr-muted); }
+.lr-expand[aria-expanded="true"] .lr-caret { transform: rotate(90deg); }
+.lr-psw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; transform: rotate(45deg); }
+.lr-prow td { background: var(--lr-paper); font-weight: 500; font-size: 13px; }
+.lr-prow.is-open td { background: var(--lr-blush); }
+.lr-crow td { font-size: 12px; background: color-mix(in srgb, var(--lr-blush) 30%, var(--lr-paper)); }
+.lr-cname { max-width: 360px; overflow: hidden; text-overflow: ellipsis; font-family: var(--lr-mono); font-size: 11.5px !important; padding-left: 34px !important; }
+.lr-more { color: var(--lr-muted); font-style: italic; padding-left: 34px !important; }
+.lr-trow td { font-weight: 600; border-top: 2px solid var(--lr-line); background: var(--lr-paper); }
+.lr-i { position: relative; display: inline-flex; vertical-align: middle; margin-left: 6px; text-transform: none; letter-spacing: 0; }
+.lr-ibtn { appearance: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--lr-muted); background: var(--lr-paper); color: var(--lr-muted); font: italic 600 12px/1 Georgia, 'Times New Roman', serif; cursor: pointer; display: inline-grid; place-items: center; padding: 0; flex: none; }
+.lr-ibtn:hover, .lr-i.is-open .lr-ibtn { background: var(--lr-brown); color: #FFFFFF; border-color: var(--lr-brown); }
+.lr-ibtn:focus-visible { outline: 2px solid var(--lr-accent); outline-offset: 2px; }
+.lr-ipop { display: none; position: absolute; top: calc(100% + 8px); right: -8px; z-index: 40; width: 310px; max-width: calc(100vw - 32px); background: var(--lr-paper); color: var(--lr-ink); border: 1px solid var(--lr-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(60,25,25,.18); padding: 12px 14px; font: 400 13px/1.5 var(--lr-sans); text-align: left; white-space: normal; }
+.lr-i--left .lr-ipop { left: -8px; right: auto; }
+.lr-i.is-open .lr-ipop { display: grid; gap: 8px; }
+@media (hover: hover) { .lr-i:hover .lr-ipop { display: grid; gap: 8px; } }
+.lr-ien::before, .lr-ihi::before { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--lr-accent); margin-bottom: 2px; }
+.lr-ien::before { content: "English"; }
+.lr-ihi::before { content: "Hinglish"; }
+.lr-ihi { padding-top: 8px; border-top: 1px dashed var(--lr-line); }
+.lr-kpi-label > span:first-child { min-width: 0; }
+.lr-select { padding: 0 10px; }
+.lr-select--sm { min-width: 190px; }
+.lr-ctablewrap { max-height: none; }
+.lr-ctable td.lr-metric { font-weight: 600; }
+.lr-ctable th { padding: 10px 10px; }
+.lr-ctable th small { display: block; font-weight: 400; color: var(--lr-muted); }
+.lr-ctable td.lr-day { font-weight: 600; background: color-mix(in srgb, var(--lr-blush) 55%, var(--lr-paper)); }
+.lr-ctable td.lr-dpos { color: var(--lr-good); background: color-mix(in srgb, var(--lr-good-bg) 60%, transparent); }
+.lr-ctable td.lr-dneg { color: var(--lr-bad); background: color-mix(in srgb, var(--lr-bad-bg) 60%, transparent); }
+/* Sections */
+.lr-main { padding-block: 26px 40px; display: grid; gap: 40px; }
+.lr-sec { display: grid; gap: 16px; min-width: 0; }
+.lr-sec-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 20px; }
+.lr-eyebrow { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--lr-accent); font-weight: 600; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+.lr-eyebrow::before { content: ""; width: 7px; height: 7px; background: currentColor; transform: rotate(45deg); }
+.lr-h2 { font-family: var(--lr-display); font-weight: 500; font-size: clamp(22px, 2.6vw, 30px); line-height: 1.15; margin: 0; text-wrap: balance; }
+.lr-sub { color: var(--lr-muted); font-size: 13px; margin: 4px 0 0; max-width: 72ch; }
+.lr-card { background: var(--lr-paper); border: 1px solid var(--lr-line); border-radius: 16px; box-shadow: 0 1px 2px rgba(60,25,25,.04); padding: clamp(14px, 2vw, 22px); min-width: 0; position: relative; }
+.lr-note { font-size: 12px; color: var(--lr-muted); }
+
+/* KPIs */
+.lr-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.lr-kpi { --tint: var(--lr-tint-neutral); background: linear-gradient(170deg, var(--tint), var(--lr-paper) 88%); border: 1px solid var(--lr-line); border-radius: 16px; padding: 18px 20px 12px; box-shadow: 0 1px 2px rgba(60,25,25,.04); display: grid; gap: 6px; min-width: 0; align-content: start; }
+.lr-kpi.is-bad { --tint: var(--lr-tint-bad); }
+.lr-kpi.is-good { --tint: var(--lr-tint-good); }
+.lr-kpi.is-bad .lr-kpi-val { color: var(--lr-accent); }
+.lr-kpi-label { margin: 0; font-size: 13px; font-weight: 500; color: var(--lr-muted); letter-spacing: .07em; text-transform: uppercase; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
+.lr-kpi-unit { font-size: 11px; color: var(--lr-muted); text-transform: none; letter-spacing: 0; }
+.lr-kpi-val { font-family: var(--lr-display); font-weight: 600; font-size: clamp(26px, 2.6vw, 34px); line-height: 1.1; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lr-kpi-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--lr-muted); min-height: 22px; }
+.lr-pill { display: inline-flex; align-items: center; gap: 3px; font: 600 12px/1 var(--lr-sans); padding: 4px 7px; border-radius: 999px; font-variant-numeric: tabular-nums; background: var(--lr-line); color: var(--lr-muted); white-space: nowrap; }
+.lr-pill.lr-up { background: var(--lr-good-bg); color: var(--lr-good); }
+.lr-pill.lr-down { background: var(--lr-bad-bg); color: var(--lr-bad); }
+.lr-spark { height: 34px; margin-top: 2px; }
+.lr-spark svg { display: block; width: 100%; height: 34px; }
+
+/* Segmented controls / chips */
+.lr-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--lr-paper); border: 1px solid var(--lr-line); border-radius: 12px; }
+.lr-seg button { appearance: none; border: 0; background: transparent; color: var(--lr-muted); font: 500 14px/1 var(--lr-sans); padding: 9px 14px; border-radius: 9px; cursor: pointer; }
+.lr-seg button.is-on { background: var(--lr-brown); color: var(--lr-hero-ink); }
+.lr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lr-chip { appearance: none; border: 1px solid var(--lr-line); background: var(--lr-paper); color: var(--lr-ink); font: 500 14px/1 var(--lr-sans); padding: 9px 16px; border-radius: 999px; cursor: pointer; }
+.lr-chip.is-on { background: var(--lr-brown); color: var(--lr-hero-ink); border-color: var(--lr-brown); }
+.lr-csv { appearance: none; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--lr-line); background: var(--lr-paper); color: var(--lr-brown); font: 500 13px/1 var(--lr-sans); padding: 8px 13px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+.lr-csv:hover { background: var(--lr-brown); color: var(--lr-hero-ink); border-color: var(--lr-brown); }
+.lr-csv:focus-visible { outline: 2px solid var(--lr-brown); outline-offset: 2px; }
+.lr-csv svg { width: 14px; height: 14px; }
+
+/* Charts */
+.lr-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--lr-muted); margin-bottom: 8px; }
+.lr-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lr-key-line { width: 18px; height: 0; border-top: 2.5px solid var(--lr-accent); }
+.lr-key-dash { width: 18px; height: 0; border-top: 2px dashed var(--lr-muted); }
+.lr-key-gem { width: 9px; height: 9px; background: var(--lr-gold); transform: rotate(45deg); }
+.lr-key-wk { width: 14px; height: 10px; background: color-mix(in srgb, var(--lr-brown) 7%, transparent); border: 1px solid var(--lr-line); }
+.lr-key-sq { width: 10px; height: 10px; border-radius: 2px; }
+.lr-trend { position: relative; min-height: 260px; }
+.lr-trend svg, .lr-bubble svg, .lr-shares svg, .lr-taper svg { display: block; width: 100%; overflow: visible; }
+.lr .tick text, .lr-axis-label { fill: var(--lr-muted); font: 11px var(--lr-sans); font-variant-numeric: tabular-nums; }
+.lr .domain { stroke: var(--lr-line); }
+.lr .tick line { stroke: var(--lr-line); }
+.lr-tip { position: absolute; pointer-events: none; z-index: 5; background: var(--lr-paper); border: 1px solid var(--lr-line); box-shadow: 0 8px 24px rgba(60,25,25,.12); border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.45; color: var(--lr-ink); min-width: 150px; max-width: 260px; font-variant-numeric: tabular-nums; }
+.lr-tip b { font-weight: 600; }
+.lr-tip .lr-tip-muted { color: var(--lr-muted); }
+
+/* Funnel */
+.lr-two { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 860px) { .lr-two { grid-template-columns: 1fr; } }
+.lr-funnel { min-height: 240px; }
+.lr-taper { height: 110px; }
+.lr-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: 10px; }
+.lr-stage { padding: 4px 10px 0; border-left: 1px solid var(--lr-line); min-width: 0; }
+.lr-stage:first-child { border-left: 0; padding-left: 0; }
+.lr-stage h4 { margin: 0; font-size: 12px; font-weight: 500; color: var(--lr-muted); }
+.lr-stage .lr-sv { font-family: var(--lr-display); font-weight: 600; font-size: clamp(20px, 2.2vw, 26px); line-height: 1.15; font-variant-numeric: tabular-nums lining-nums; }
+.lr-stage .lr-sp { font-size: 12px; color: var(--lr-muted); margin-top: 2px; }
+.lr-step { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 12px; color: var(--lr-ink); background: var(--lr-blush); border-radius: 6px; padding: 4px 7px; font-variant-numeric: tabular-nums; }
+.lr-step em { font-style: normal; color: var(--lr-muted); }
+@media (max-width: 560px) { .lr-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; } .lr-stage:nth-child(3) { border-left: 0; padding-left: 0; } }
+.lr-intent { display: grid; gap: 14px; }
+.lr-irow { display: grid; gap: 5px; }
+.lr-irow-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.lr-irow-top b { font-family: var(--lr-display); font-size: 20px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+.lr-ibar { position: relative; height: 10px; background: var(--lr-bg); border-radius: 3px; }
+.lr-ibar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, var(--lr-c4), var(--lr-accent)); }
+.lr-ibar s { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--lr-ink); text-decoration: none; }
+
+/* Campaigns */
+.lr-ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.lr-plat { background: linear-gradient(170deg, var(--lr-tint-neutral), var(--lr-paper) 80%); border: 1px solid var(--lr-line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
+.lr-plat-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.lr-plat-name { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.lr-plat-name i { width: 10px; height: 10px; border-radius: 2px; transform: rotate(45deg); }
+.lr-roas { font-family: var(--lr-display); font-weight: 600; font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
+.lr-roas.is-bad { color: var(--lr-bad); }
+.lr-roas.is-good { color: var(--lr-good); }
+.lr-roas-l { font-size: 11px; color: var(--lr-muted); letter-spacing: .08em; text-transform: uppercase; }
+.lr-kv { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 12.5px; margin: 0; }
+.lr-kv dt { color: var(--lr-muted); }
+.lr-kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+.lr-total { font-size: 13px; color: var(--lr-muted); margin: 2px 0 0; }
+.lr-total b { color: var(--lr-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.lr-shares { min-height: 170px; }
+.lr-bubble { position: relative; min-height: 320px; }
+
+/* Sources bars */
+.lr-srcbars { display: grid; gap: 6px; min-height: 200px; }
+.lr-sbrow { display: grid; grid-template-columns: minmax(110px, 1.2fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 10px; align-items: center; font-size: 12.5px; }
+.lr-sbrow.lr-sbhead { font-size: 11px; color: var(--lr-muted); letter-spacing: .06em; text-transform: uppercase; }
+.lr-sbname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lr-sbbar { position: relative; height: 18px; display: flex; align-items: center; }
+.lr-sbbar i { display: block; height: 12px; border-radius: 2px; background: var(--lr-c4); min-width: 2px; }
+.lr-sbbar.is-atc i { background: var(--lr-accent); }
+.lr-sbbar span { margin-left: 6px; font-variant-numeric: tabular-nums; color: var(--lr-muted); white-space: nowrap; }
+
+/* Tables */
+.lr-tablewrap { overflow-x: auto; border: 1px solid var(--lr-line); border-radius: 10px; background: var(--lr-paper); max-height: 560px; overflow-y: auto; border-radius: 14px; }
+.lr-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.lr-table th { position: sticky; top: 0; z-index: 1; background: var(--lr-paper); text-align: right; font-weight: 500; color: var(--lr-muted); font-size: 11.5px; padding: 0; border-bottom: 1px solid var(--lr-line); white-space: nowrap; }
+.lr-table th:first-child, .lr-table td:first-child { text-align: left; }
+.lr-table th.lr-l, .lr-table td.lr-l { text-align: left; }
+.lr-sort { appearance: none; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; padding: 10px 10px; width: 100%; text-align: inherit; }
+.lr-sort::after { content: ""; display: inline-block; width: 8px; margin-left: 3px; }
+th[aria-sort="descending"] .lr-sort { color: var(--lr-ink); }
+th[aria-sort="descending"] .lr-sort::after { content: "↓"; }
+th[aria-sort="ascending"] .lr-sort { color: var(--lr-ink); }
+th[aria-sort="ascending"] .lr-sort::after { content: "↑"; }
+.lr-table td { padding: 8px 10px; border-bottom: 1px solid var(--lr-line); text-align: right; white-space: nowrap; }
+.lr-table tbody tr:hover td { background: color-mix(in srgb, var(--lr-blush) 55%, transparent); }
+.lr-table td.lr-name { max-width: 340px; overflow: hidden; text-overflow: ellipsis; font-family: var(--lr-mono); font-size: 11.5px; }
+.lr-cellbar { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.lr-cellbar i { display: inline-block; height: 6px; border-radius: 2px; background: var(--lr-accent); opacity: .75; }
+.lr-tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--lr-bg); border: 1px solid var(--lr-line); color: var(--lr-muted); }
+.lr-pos { color: var(--lr-good); } .lr-neg { color: var(--lr-bad); } .lr-zero { color: var(--lr-muted); }
+.lr-foot { border-top: 1px solid var(--lr-line); padding-top: 18px; }
+.lr-foot details { background: var(--lr-paper); border: 1px solid var(--lr-line); border-radius: 10px; padding: 12px 16px; }
+.lr-foot summary { cursor: pointer; font-weight: 500; }
+.lr-foot ul { margin: 10px 0 0; padding-left: 18px; color: var(--lr-muted); font-size: 13px; display: grid; gap: 6px; max-width: 90ch; }
+@media (prefers-reduced-motion: no-preference) {
+  .lr-hchip, .lr-chip, .lr-seg button { transition: background var(--cds-dur-slow, .2s) var(--cds-ease-out, ease-out), color .2s; }
+}
+.lr-busy .lr-main, .lr-busy .lr-banner { opacity: .55; transition: opacity .2s; }
+.lr-ptable th.lr-th { white-space: nowrap; }
+.lr-ptable th .lr-th-in { display: inline-flex; align-items: center; gap: 5px; }
+.lr-l7btn { appearance: none; border: 1px solid var(--lr-line); background: var(--lr-paper); color: var(--lr-brown); font: 600 10px/1 var(--lr-sans); padding: 3px 5px; border-radius: 6px; cursor: pointer; letter-spacing: .02em; }
+.lr-l7btn:hover, .lr-l7btn.is-on { background: var(--lr-brown); color: #fff; border-color: var(--lr-brown); }
+.lr-ptable th.lr-l7h { background: #F6ECEF; color: var(--lr-brown); }
+.lr-ptable th.lr-l7h small { display: block; font-weight: 400; font-size: 10.5px; color: var(--lr-muted); }
+.lr-ptable td.lr-l7 { background: #FBF4F6; color: var(--lr-brown); border-left: 1px dashed var(--lr-line); }
+.lr-l7bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 13px; color: var(--lr-muted); }
+.lr-l7bar .lr-csv { padding: 6px 11px; font-size: 12.5px; }
+.lr-l7bar .lr-csv.is-on { background: var(--lr-brown); color: #fff; border-color: var(--lr-brown); }
+@media print { .lr-controls, .lr-ribbon-head span:first-child { display: none; } .lr-tablewrap { max-height: none; } }
+</style>
+
+<div class="lr" id="lr">
+  <span class="lr-probe" aria-hidden="true"></span>
+
+  <header class="lr-hero" id="overview">
+    <div class="lr-wrap lr-headbar">
+      <div class="lr-brand">
+        <div class="lr-logo" role="img" aria-label="Lucira Jewelry"><span class="lr-logo-word">Lucira</span><span class="lr-logo-sub">JEWELRY</span></div>
+        <div class="lr-brand-text">
+          <h1 class="lr-title">Returning Users</h1>
+          <p class="lr-subhead">Live from BigQuery · GA4 property 478308692 · <span data-draw="datathru" data-source="daily">—</span></p>
+        </div>
+      </div>
+      <div class="lr-headright">
+        <span class="lr-built">GA4 refreshed every 6 hours</span>
+        <span class="lr-headpill">GA4 · Ads · Criteo · RTB · Zoho</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="lr-wrap lr-top">
+    <div class="lr-panel" id="date-filter">
+      <div class="lr-frow">
+        <span class="lr-flabel">Date range</span>
+        <div class="lr-group">
+          <label class="lr-date" for="lr-from"><input type="date" id="lr-from" min="2026-11-10" max="2026-12-09" value="2026-11-10" aria-label="From"></label>
+          <span class="lr-date">to</span>
+          <label class="lr-date" for="lr-to"><input type="date" id="lr-to" min="2026-11-10" max="2026-12-09" value="2026-12-09" aria-label="To"></label>
+        </div>
+        <span class="lr-flabel" style="width:auto">Compare<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Previous period means the same number of days just before your range. Every card and table is compared with it.</span><span class="lr-ihi">Previous period = aapki range se theek pehle utne hi din. Har card aur table usi se compare hota hai.</span></span></span></span>
+        <div class="lr-seg" role="group" aria-label="Comparison">
+          <button type="button" data-cmp="prev">Previous period</button>
+          <button type="button" data-cmp="off">No comparison</button>
+        </div>
+        <button type="button" class="lr-reset" id="lr-reset">Reset</button>
+      </div>
+      <div class="lr-frow">
+        <span class="lr-flabel">Quick range</span>
+        <div class="lr-group" role="group" aria-label="Date range presets">
+          <button type="button" class="lr-hchip" data-preset="1" data-draw="ydaychip" data-source="daily">Yesterday</button>
+          <button type="button" class="lr-hchip" data-preset="30">Last 30 days</button>
+          <button type="button" class="lr-hchip" data-preset="15">Last 15 days</button>
+          <button type="button" class="lr-hchip" data-preset="7">Last 7 days</button>
+        </div>
+      </div>
+      <div class="lr-frow" id="day-ribbon">
+        <span class="lr-flabel">Days</span>
+        <div class="lr-ribbon-box">
+          <div class="lr-ribbon-head">
+            <span>Drag across the days to pick a range</span>
+            <span class="lr-legend-sw">Returning share of all users <i></i> low to high · <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0 10 5 5 10 0 5Z" fill="var(--lr-gold)"/></svg> purchase day · dashes mark comparison days</span>
+          </div>
+          <div class="lr-ribbon" data-draw="ribbon" data-source="daily window"></div>
+        </div>
+      </div>
+      <p class="lr-cmpnote" data-draw="cmpnote" data-source="window">—</p>
+    </div>
+
+    <div class="lr-banner" id="takeaway-banner">
+      <p class="lr-take" id="takeaway">
+        <span class="lr-v-full">Unique returning users came to <b data-draw="kv" data-metric="returning_users" data-f="current" data-source="period" data-field="current" data-where="metric=returning_users">—</b></span><span class="lr-v-sub" hidden>Returning users averaged <b data-draw="kv" data-metric="returning_users" data-f="current" data-source="period" data-field="current" data-where="metric=returning_users">—</b> a day</span>
+        between <span data-draw="wdate" data-k="from" data-source="window" data-field="from" data-row="0">—</span> and <span data-draw="wdate" data-k="to" data-source="window" data-field="to" data-row="0">—</span><span class="lr-v-cmp">, <span class="lr-pill" data-draw="pill" data-metric="returning_users" data-source="period" data-field="change_pct" data-where="metric=returning_users">—</span> against <span data-draw="prevlabel" data-source="window" data-field="prev_from" data-row="0">—</span></span>.
+        GA4 logged <b data-draw="kv" data-metric="purchases" data-f="current" data-source="period" data-field="current" data-where="metric=purchases">—</b> purchases worth <b data-draw="kv" data-metric="revenue" data-f="current" data-source="period" data-field="current" data-where="metric=revenue">—</b><span class="lr-v-cmp">, while add to cart moved <span class="lr-pill" data-draw="pill" data-metric="add_to_cart" data-source="period" data-field="change_pct" data-where="metric=add_to_cart">—</span></span>.
+      </p>
+    </div>
+
+    <div class="lr-defn" id="definition">
+      <svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7 6v4M7 3.6v.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <span><strong>A returning user is not a repeat buyer.</strong> GA4 counts someone as returning when it has seen the same browser or device before. Cleared cookies, a new phone or a second browser all count as new users, and most returning users have never bought.</span>
+    </div>
+  </div>
+
+  <main class="lr-main lr-wrap">
+
+    <section class="lr-sec" id="summary">
+      <div class="lr-sec-head">
+        <div>
+          <p class="lr-eyebrow">Summary</p>
+          <h2 class="lr-h2">Returning-user KPIs for the selected days<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Totals for the days you picked, compared with the same number of days before. The box at the bottom of each card shows the same number for all users, new and returning, and the returning share of it. Coloured tint: pink means lower than before, green means higher.</span><span class="lr-ihi">Chune hue dinon ka total, utne hi pichhle dinon se compare karke. Har card ke neeche wala box wahi number sabhi users (naye + returning) ka dikhata hai, aur usme returning ka hissa. Pink card = pehle se kam, green card = pehle se zyada.</span></span></span></h2>
+          <p class="lr-sub" data-draw="kpinote" data-source="kpis window">—</p>
+        </div>
+        <label class="lr-srcpick" for="lr-src"><span>Session source / medium<span class="lr-i"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Pick one source to see its totals for the picked days in the cards. Only returning users have a comparison.</span><span class="lr-ihi">Ek source chunein to cards me chune hue dinon ke uske total dikhenge. Sirf returning users ka comparison milta hai.</span></span></span></span>
+          <select class="dash-select lr-select" id="lr-src" data-draw="srcsel" data-source="sources" aria-label="Session source / medium"></select>
+        </label>
+      </div>
+      <div class="lr-kpis">
+        <article class="lr-kpi" id="kpi-returning-users" data-embeddable>
+          <h3 class="lr-kpi-label"><span>Returning users</span><span class="lr-i"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Users GA4 has seen before on the same browser or device. They are not repeat buyers. Unique users across the picked days. All users counts new and returning users together.</span><span class="lr-ihi">Wo users jinhe GA4 ne pehle isi browser ya device par dekha hai. Ye repeat buyer nahi hain. Chune hue dinon me unique users. All users = naye aur returning dono milakar.</span></span></span></h3>
+          <div class="lr-kpi-val" data-draw="kv" data-metric="returning_users" data-f="current" data-source="kpis" data-field="current" data-where="metric=returning_users">—</div>
+          <p class="lr-kpi-sub" data-draw="kvsub" data-metric="returning_users" data-source="kpis">—</p>
+          <div class="lr-kpi-foot"><span class="lr-v-kcmp" data-metric="returning_users"><span class="lr-pill" data-draw="pill" data-metric="returning_users" data-source="kpis" data-field="change_pct" data-where="metric=returning_users">—</span> vs <span data-draw="kv" data-metric="returning_users" data-f="previous" data-source="kpis" data-field="previous" data-where="metric=returning_users">—</span></span></div>
+          <div class="lr-allusers lr-v-all">
+            <span>All users <b data-draw="kv" data-metric="all_users" data-f="current" data-source="kpis" data-field="current" data-where="metric=all_users">—</b></span>
+            <span>Returning share <b data-draw="kv" data-metric="returning_share" data-f="current" data-source="kpis" data-field="current" data-where="metric=returning_share">—</b></span>
+          </div>
+          <div class="lr-spark" data-draw="spark" data-metric="returning_users" data-source="trend"></div>
+        </article>
+        <article class="lr-kpi" id="kpi-sessions" data-embeddable>
+          <h3 class="lr-kpi-label"><span>Returning sessions</span><span class="lr-i"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Visits started by returning users. One user can make several sessions.</span><span class="lr-ihi">Returning users ki visits. Ek user kai sessions bana sakta hai.</span></span></span></h3>
+          <div class="lr-kpi-val" data-draw="kv" data-metric="sessions" data-f="current" data-source="kpis" data-field="current" data-where="metric=sessions">—</div>
+          <p class="lr-kpi-sub" data-draw="kvsub" data-metric="sessions" data-source="kpis">—</p>
+          <div class="lr-kpi-foot"><span class="lr-v-kcmp" data-metric="sessions"><span class="lr-pill" data-draw="pill" data-metric="sessions" data-source="kpis" data-field="change_pct" data-where="metric=sessions">—</span> vs <span data-draw="kv" data-metric="sessions" data-f="previous" data-source="kpis" data-field="previous" data-where="metric=sessions">—</span></span></div>
+          <div class="lr-allusers lr-v-all">
+            <span>All sessions <b data-draw="kv" data-metric="all_sessions" data-f="current" data-source="kpis">—</b></span>
+            <span>Returning share <b data-draw="kv" data-metric="share_sessions" data-f="current" data-source="kpis">—</b></span>
+          </div>
+          <div class="lr-spark" data-draw="spark" data-metric="sessions" data-source="trend"></div>
+        </article>
+        <article class="lr-kpi" id="kpi-product-views" data-embeddable>
+          <h3 class="lr-kpi-label"><span>Product views</span><span class="lr-i"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">How many times returning users opened a product page (GA4 view_item event).</span><span class="lr-ihi">Returning users ne kitni baar product page khola (GA4 ka view_item event).</span></span></span></h3>
+          <div class="lr-kpi-val" data-draw="kv" data-metric="product_views" data-f="current" data-source="kpis" data-field="current" data-where="metric=product_views">—</div>
+          <p class="lr-kpi-sub" data-draw="kvsub" data-metric="product_views" data-source="kpis">—</p>
+          <div class="lr-kpi-foot"><span class="lr-v-kcmp" data-metric="product_views"><span class="lr-pill" data-draw="pill" data-metric="product_views" data-source="kpis" data-field="change_pct" data-where="metric=product_views">—</span> vs <span data-draw="kv" data-metric="product_views" data-f="previous" data-source="kpis" data-field="previous" data-where="metric=product_views">—</span></span></div>
+          <div class="lr-allusers lr-v-all">
+            <span>All product views <b data-draw="kv" data-metric="all_product_views" data-f="current" data-source="kpis">—</b></span>
+            <span>Returning share <b data-draw="kv" data-metric="share_product_views" data-f="current" data-source="kpis">—</b></span>
+          </div>
+          <div class="lr-spark" data-draw="spark" data-metric="product_views" data-source="trend"></div>
+        </article>
+        <article class="lr-kpi" id="kpi-add-to-cart" data-embeddable>
+          <h3 class="lr-kpi-label"><span>Add to cart</span><span class="lr-i"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">How many times a product was added to the cart. Since 1 Oct 2026 a phone-number step after add to cart lowers the tracked count.</span><span class="lr-ihi">Kitni baar product cart me daala gaya. 1 Oct 2026 se add to cart ke baad phone-number step hai, isliye count kam track hota hai.</span></span></span></h3>
+          <div class="lr-kpi-val" data-draw="kv" data-metric="add_to_cart" data-f="current" data-source="kpis" data-field="current" data-where="metric=add_to_cart">—</div>
+          <p class="lr-kpi-sub" data-draw="kvsub" data-metric="add_to_cart" data-source="kpis">—</p>
+          <div class="lr-kpi-foot"><span class="lr-v-kcmp" data-metric="add_to_cart"><span class="lr-pill" data-draw="pill" data-metric="add_to_cart" data-source="kpis" data-field="change_pct" data-where="metric=add_to_cart">—</span> vs <span data-draw="kv" data-metric="add_to_cart" data-f="previous" data-source="kpis" data-field="previous" data-where="metric=add_to_cart">—</span></span></div>
+          <div class="lr-allusers lr-v-all">
+            <span>All add to cart <b data-draw="kv" data-metric="all_add_to_cart" data-f="current" data-source="kpis">—</b></span>
+            <span>Returning share <b data-draw="kv" data-metric="share_add_to_cart" data-f="current" data-source="kpis">—</b></span>
+          </div>
+          <div class="lr-spark" data-draw="spark" data-metric="add_to_cart" data-source="trend"></div>
+        </article>
+        <article class="lr-kpi" id="kpi-begin-checkout" data-embeddable>
+          <h3 class="lr-kpi-label"><span>Begin checkout</span><span class="lr-i"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">How many times a returning user started checkout.</span><span class="lr-ihi">Returning users ne kitni baar checkout shuru kiya.</span></span></span></h3>
+          <div class="lr-kpi-val" data-draw="kv" data-metric="begin_checkout" data-f="current" data-source="kpis" data-field="current" data-where="metric=begin_checkout">—</div>
+          <p class="lr-kpi-sub" data-draw="kvsub" data-metric="begin_checkout" data-source="kpis">—</p>
+          <div class="lr-kpi-foot"><span class="lr-v-kcmp" data-metric="begin_checkout"><span class="lr-pill" data-draw="pill" data-metric="begin_checkout" data-source="kpis" data-field="change_pct" data-where="metric=begin_checkout">—</span> vs <span data-draw="kv" data-metric="begin_checkout" data-f="previous" data-source="kpis" data-field="previous" data-where="metric=begin_checkout">—</span></span></div>
+          <div class="lr-allusers lr-v-all">
+            <span>All checkouts <b data-draw="kv" data-metric="all_begin_checkout" data-f="current" data-source="kpis">—</b></span>
+            <span>Returning share <b data-draw="kv" data-metric="share_begin_checkout" data-f="current" data-source="kpis">—</b></span>
+          </div>
+          <div class="lr-spark" data-draw="spark" data-metric="begin_checkout" data-source="trend"></div>
+        </article>
+        <article class="lr-kpi" id="kpi-purchases" data-embeddable>
+          <h3 class="lr-kpi-label"><span>Purchases <span class="lr-kpi-unit">GA4 tracked</span></span><span class="lr-i"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Orders GA4 recorded from returning users. GA4 under-counts orders, so check Shopify or the CRM before quoting it.</span><span class="lr-ihi">GA4 me record hue returning users ke orders. GA4 orders kam count karta hai, isliye asli number Shopify ya CRM se milayein.</span></span></span></h3>
+          <div class="lr-kpi-val" data-draw="kv" data-metric="purchases" data-f="current" data-source="kpis" data-field="current" data-where="metric=purchases">—</div>
+          <p class="lr-kpi-sub" data-draw="kvsub" data-metric="purchases" data-source="kpis">—</p>
+          <div class="lr-kpi-foot"><span class="lr-v-kcmp" data-metric="purchases"><span class="lr-pill" data-draw="pill" data-metric="purchases" data-source="kpis" data-field="change_pct" data-where="metric=purchases">—</span> vs <span data-draw="kv" data-metric="purchases" data-f="previous" data-source="kpis" data-field="previous" data-where="metric=purchases">—</span></span></div>
+          <div class="lr-allusers lr-v-all">
+            <span>All purchases <b data-draw="kv" data-metric="all_purchases" data-f="current" data-source="kpis">—</b></span>
+            <span>Returning share <b data-draw="kv" data-metric="share_purchases" data-f="current" data-source="kpis">—</b></span>
+          </div>
+          <div class="lr-spark" data-draw="spark" data-metric="purchases" data-source="trend"></div>
+        </article>
+        <article class="lr-kpi" id="kpi-revenue" data-embeddable>
+          <h3 class="lr-kpi-label"><span>Revenue <span class="lr-kpi-unit">GA4 tracked</span></span><span class="lr-i"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Value of those GA4 orders in rupees. Like purchases, it can be lower than Shopify.</span><span class="lr-ihi">Un GA4 orders ki value rupees me. Purchases ki tarah ye bhi Shopify se kam ho sakti hai.</span></span></span></h3>
+          <div class="lr-kpi-val" data-draw="kv" data-metric="revenue" data-f="current" data-source="kpis" data-field="current" data-where="metric=revenue">—</div>
+          <p class="lr-kpi-sub" data-draw="kvsub" data-metric="revenue" data-source="kpis">—</p>
+          <div class="lr-kpi-foot"><span class="lr-v-kcmp" data-metric="revenue"><span class="lr-pill" data-draw="pill" data-metric="revenue" data-source="kpis" data-field="change_pct" data-where="metric=revenue">—</span> vs <span data-draw="kv" data-metric="revenue" data-f="previous" data-source="kpis" data-field="previous" data-where="metric=revenue">—</span></span></div>
+          <div class="lr-allusers lr-v-all">
+            <span>All revenue <b data-draw="kv" data-metric="all_revenue" data-f="current" data-source="kpis">—</b></span>
+            <span>Returning share <b data-draw="kv" data-metric="share_revenue" data-f="current" data-source="kpis">—</b></span>
+          </div>
+          <div class="lr-spark" data-draw="spark" data-metric="revenue" data-source="trend"></div>
+        </article>
+        <article class="lr-kpi" id="kpi-aov" data-embeddable>
+          <h3 class="lr-kpi-label"><span>Average order value</span><span class="lr-i"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Revenue divided by purchases: the average value of one order.</span><span class="lr-ihi">Revenue ÷ purchases, yaani ek order ki average value.</span></span></span></h3>
+          <div class="lr-kpi-val" data-draw="kv" data-metric="aov" data-f="current" data-source="kpis" data-field="current" data-where="metric=aov">—</div>
+          <p class="lr-kpi-sub" data-draw="kvsub" data-metric="aov" data-source="kpis">—</p>
+          <div class="lr-kpi-foot"><span class="lr-v-kcmp" data-metric="aov"><span class="lr-pill" data-draw="pill" data-metric="aov" data-source="kpis" data-field="change_pct" data-where="metric=aov">—</span> vs <span data-draw="kv" data-metric="aov" data-f="previous" data-source="kpis" data-field="previous" data-where="metric=aov">—</span></span></div>
+          <p class="lr-note" style="margin:6px 0 0">With so few orders, one sale moves it a lot.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="lr-sec" id="trend">
+      <div class="lr-sec-head">
+        <div>
+          <p class="lr-eyebrow">Daily trend</p>
+          <h2 class="lr-h2">Day by day, with purchase days marked<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">One point per day for the metric you pick. The dashed line is the comparison days, matched day for day. A gold diamond marks a day with a purchase; bigger means more revenue.</span><span class="lr-ihi">Chuni hui metric ka roz ka ek point. Dotted line comparison ke din hain, din-ba-din milaye gaye. Gold diamond us din ko dikhata hai jab purchase hui; bada diamond = zyada revenue.</span></span></span></h2>
+        </div>
+        <div class="lr-seg" role="group" aria-label="Trend metric">
+          <button type="button" data-tm="returning_users">Returning users</button>
+          <button type="button" data-tm="sessions">Sessions</button>
+          <button type="button" data-tm="add_to_cart">Add to cart</button>
+          <button type="button" data-tm="revenue">Revenue</button>
+          <button type="button" data-tm="returning_share_pct">Returning share</button>
+        </div>
+      </div>
+      <div class="lr-card" id="trend-card" data-embeddable>
+        <div class="lr-legend">
+          <span><i class="lr-key-line"></i>Selected days</span>
+          <span class="lr-v-win"><i class="lr-key-dash"></i>Comparison days, aligned day for day</span>
+          <span><i class="lr-key-gem"></i>Purchase day, sized by revenue</span>
+          <span><i class="lr-key-wk"></i>Weekend</span>
+        </div>
+        <div class="lr-trend" data-draw="trend" data-source="trend"></div>
+        <p class="lr-note" style="margin:8px 0 0">The latest day can still be filling in: GA4 keeps updating a day for up to 3 days. Returning share is returning users as a share of all users that day.</p>
+      </div>
+    </section>
+
+    <section class="lr-sec" id="funnel-section">
+      <div class="lr-sec-head">
+        <div>
+          <p class="lr-eyebrow">Shopping funnel</p>
+          <h2 class="lr-h2">From product view to purchase<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Product view, add to cart, checkout, purchase. The % under each step is the share that moved on from the step before. The shape uses a log scale so the small last steps stay visible.</span><span class="lr-ihi">Product view se add to cart, checkout aur purchase tak. Har step ke neeche ka % batata hai pichhle step se kitne aage badhe. Shape log scale par hai taaki chhote steps bhi dikhen.</span></span></span></h2>
+          <p class="lr-sub">Event counts from returning users for the selected days. The shape above the numbers uses a log scale so the last steps stay visible.</p>
+        </div>
+      </div>
+      <div class="lr-two">
+        <div class="lr-card" id="funnel-card" data-embeddable>
+          <div class="lr-funnel" data-draw="funnel" data-source="period"></div>
+          <p class="lr-note" style="margin:12px 0 0">Two things depress these numbers. Since 1 Oct a phone-number gate after add to cart lowers tracked add-to-cart counts, and GA4 under-counts purchases, so check revenue against Shopify or the CRM before quoting it.</p>
+        </div>
+        <div class="lr-card" id="intent-card" data-embeddable>
+          <p class="lr-eyebrow">Returning vs new · <span data-draw="rlabel" data-source="rwin">—</span></p>
+          <h3 class="lr-h2" style="font-size:20px;margin-bottom:4px">How much more a returning user does<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Actions per returning user divided by actions per new user over the picked days. 7× means a returning user adds to cart seven times as often as a new user.</span><span class="lr-ihi">Chune hue dinon me ek returning user ke actions ÷ ek naye user ke actions. 7× matlab returning user naye user se saat guna zyada add to cart karta hai.</span></span></span></h3>
+          <p class="lr-sub" style="margin-bottom:14px">Actions per returning user divided by actions per new user. The black tick marks a new user (1×).</p>
+          <div class="lr-intent" data-draw="intent" data-source="intent"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lr-sec" id="campaigns">
+      <div class="lr-sec-head">
+        <div>
+          <p class="lr-eyebrow">Paid campaigns · <span data-draw="rlabel" data-source="rwin">—</span></p>
+          <h2 class="lr-h2">Platform performance<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">One row per ad platform; click a row to open its campaigns. Spend, clicks, CPC (spend ÷ clicks) and CTR are for the whole campaign. Users, sessions, add to cart, checkout, purchases and revenue are returning users only. ROAS is returning revenue ÷ spend. Spend / deal is spend ÷ Zoho deals.</span><span class="lr-ihi">Har ad platform ki ek row; row par click karke uske campaigns kholein. Spend, clicks, CPC (spend ÷ clicks) aur CTR poore campaign ke hain. Users, sessions, add to cart, checkout, purchases aur revenue sirf returning users ke. ROAS = returning revenue ÷ spend. Spend / deal = spend ÷ Zoho deals.</span></span></span></h2>
+          <p class="lr-sub">Google, Meta, Criteo and RTB House, top-of-funnel campaigns excluded. Click a platform to open its campaigns. Follows the date range above. Press <b>7D</b> on a column, or <b>Show last 7 days</b>, to see the 7 days ending on the last picked date next to it (for Yesterday, that is the 7 days up to yesterday).</p>
+        </div>
+        <button type="button" class="lr-csv" data-csv="platforms" title="All platforms with all their campaigns and the total"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download CSV</button>
+      </div>
+      <div class="lr-l7bar" data-draw="l7bar" data-source="rwin"></div>
+      <div class="lr-tablewrap lr-ptablewrap" id="campaign-table">
+        <table class="lr-table lr-ptable">
+          <thead><tr data-draw="plathead" data-source="rwin"></tr></thead>
+          <tbody data-draw="plattable" data-source="platforms platx campaigns campx platforms7 campaigns7"></tbody>
+        </table>
+      </div>
+      <p class="lr-note">Spend, clicks, CPC and CTR are for the whole campaign; users, sessions, add to cart, checkout, purchases and revenue count returning users only. ROAS is GA4 returning revenue divided by spend. Deals are Zoho deals created in the range, matched on UTM source and campaign. Meta clicks are link clicks. Meta UTM tags often carry the ad name, so Meta spend is matched by ad name where a GA4 campaign uses it and by campaign name otherwise; rows with spend and no returning users are ads or campaigns whose UTM tag does not match. Criteo "Rt" and "CartAbandoned" ad sets are matched to their GA4 campaigns; Criteo "Acquisition" is top of funnel and left out.</p>
+      <div class="lr-card" id="day-compare" data-embeddable>
+        <div class="lr-sec-head">
+          <div>
+            <h3 class="lr-h2" style="font-size:20px">Yesterday vs other days<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Compares one day (yesterday by default) with a day you pick, the same weekday a week earlier, the average of the 7 days before, and the average of the picked date range. It covers all traffic.</span><span class="lr-ihi">Ek din (default me kal) ko aapke chune din, pichhle hafte ke usi din, usse pehle ke 7 din ke average aur chuni hui date range ke average se compare karta hai. Ye poori traffic ka hai.</span></span></span></h3>
+            <p class="lr-sub">All traffic, from the daily returning-user rows. Green means the day was higher, pink means lower.</p>
+          </div>
+          <div class="lr-group">
+            <label class="lr-srcpick" for="lr-yday"><span>Day</span><select class="dash-select lr-select lr-select--sm" id="lr-yday" data-draw="ydaysel" data-source="daily" aria-label="Day to look at"></select></label>
+            <label class="lr-srcpick" for="lr-cday"><span>Compare with</span><select class="dash-select lr-select lr-select--sm" id="lr-cday" data-draw="cdaysel" data-source="daily" aria-label="Day to compare with"></select></label>
+            <button type="button" class="lr-csv" data-csv="daycompare" title="The comparison for the days picked"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download CSV</button>
+          </div>
+        </div>
+        <div class="lr-tablewrap lr-ctablewrap">
+          <table class="lr-table lr-ctable">
+            <thead><tr data-draw="ycmphead" data-source="ycmp"></tr></thead>
+            <tbody data-draw="ycmp" data-source="ycmp"></tbody>
+          </table>
+        </div>
+        <p class="lr-note" style="margin:10px 0 0">The latest day can still be filling in, so it may read low against full days.</p>
+      </div>
+      <div class="lr-two">
+        <div class="lr-card" id="share-card" data-embeddable>
+          <h3 class="lr-h2" style="font-size:19px">Share of spend vs share of results<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Each bar adds up to 100% and shows each platform’s share of spend, returning users, Zoho deals and returning revenue.</span><span class="lr-ihi">Har bar 100% hai aur dikhata hai spend, returning users, Zoho deals aur returning revenue me har platform ka hissa kitna hai.</span></span></span></h3>
+          <p class="lr-sub" style="margin-bottom:10px">Each bar is 100%. A platform whose spend share is far above its revenue or deals share is costing more than it brings back.</p>
+          <div class="lr-legend">
+            <span><i class="lr-key-sq" style="background:var(--lr-c1)"></i>Google</span>
+            <span><i class="lr-key-sq" style="background:var(--lr-c2)"></i>Criteo</span>
+            <span><i class="lr-key-sq" style="background:var(--lr-c3)"></i>Meta</span>
+            <span><i class="lr-key-sq" style="background:var(--lr-c4)"></i>RTB House</span>
+          </div>
+          <div class="lr-shares" data-draw="shares" data-source="platx"></div>
+        </div>
+        <div class="lr-card" id="bubble-card" data-embeddable>
+          <h3 class="lr-h2" style="font-size:19px">Spend against returning users<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Each dot is a campaign. Further right means more spend, higher means more returning users, bigger means more Zoho deals. Point at a dot for its numbers.</span><span class="lr-ihi">Har dot ek campaign hai. Right me = zyada spend, upar = zyada returning users, bada dot = zyada Zoho deals. Numbers ke liye dot par mouse le jaayein.</span></span></span></h3>
+          <p class="lr-sub" style="margin-bottom:10px">One dot per campaign with both spend and returning users in the picked days. Bigger dots carry more Zoho deals. Both axes are log scales.</p>
+          <div class="lr-bubble" data-draw="bubble" data-source="campaigns"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lr-sec" id="sources">
+      <div class="lr-sec-head">
+        <div>
+          <p class="lr-eyebrow">Traffic sources · <span data-draw="rlabel" data-source="rwin">—</span></p>
+          <h2 class="lr-h2">Where returning users come from, and who adds to cart<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">Source / medium is where a session came from, for example google / cpc is Google Ads. ATC / 1k sess. is add to carts per 1,000 sessions. Rev / user is revenue ÷ returning users. Δ vs prev compares returning users with the same number of days before.</span><span class="lr-ihi">Source / medium batata hai session kahan se aaya, jaise google / cpc = Google Ads. ATC / 1k sess. = har 1,000 sessions par add to cart. Rev / user = revenue ÷ returning users. Δ vs prev returning users ko utne hi pichhle dinon se compare karta hai.</span></span></span></h2>
+          <p class="lr-sub">Source / medium rows for the picked days, biggest first. Follows the date range above.</p>
+        </div>
+        <button type="button" class="lr-csv" data-csv="sources" title="The sources shown for the channel picked below, in the current sort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download CSV</button>
+      </div>
+      <div class="lr-card" id="source-bars" data-embeddable>
+        <div class="lr-srcbars" data-draw="srcbars" data-source="sources srcx"></div>
+      </div>
+      <div class="lr-chips" role="group" aria-label="Channel filter">
+        <button type="button" class="lr-chip" data-grp="all">All</button>
+        <button type="button" class="lr-chip" data-grp="Paid">Paid</button>
+        <button type="button" class="lr-chip" data-grp="CRM">CRM (push, SMS, WhatsApp, email)</button>
+        <button type="button" class="lr-chip" data-grp="Organic">Organic</button>
+        <button type="button" class="lr-chip" data-grp="Referral">Referral</button>
+        <button type="button" class="lr-chip" data-grp="Direct">Direct</button>
+        <button type="button" class="lr-chip" data-grp="Unattributed">Unattributed</button>
+      </div>
+      <div class="lr-tablewrap" id="source-table">
+        <table class="lr-table" data-source="sources" data-row-key="source_medium" data-sort-table="src">
+          <thead><tr>
+            <th data-field="source_medium" class="lr-l"><button type="button" class="lr-sort" data-k="source_medium">Source / medium</button></th>
+            <th data-field="channel_group" class="lr-l"><button type="button" class="lr-sort" data-k="channel_group">Group</button></th>
+            <th data-field="returning_users" aria-sort="descending"><button type="button" class="lr-sort" data-k="returning_users">Ret. users</button></th>
+            <th data-field="change_pct"><button type="button" class="lr-sort" data-k="change_pct">Δ vs prev</button></th>
+            <th data-field="sessions"><button type="button" class="lr-sort" data-k="sessions">Sessions</button></th>
+            <th data-field="engagement_rate_pct"><button type="button" class="lr-sort" data-k="engagement_rate_pct">Eng. rate</button></th>
+            <th data-field="product_views"><button type="button" class="lr-sort" data-k="product_views">Prod. views</button></th>
+            <th data-field="add_to_cart"><button type="button" class="lr-sort" data-k="add_to_cart">ATC</button></th>
+            <th data-field="atc_per_1k_sessions" data-source="srcx"><button type="button" class="lr-sort" data-k="atc_per_1k_sessions">ATC / 1k sess.</button></th>
+            <th data-field="purchases"><button type="button" class="lr-sort" data-k="purchases">Purch.</button></th>
+            <th data-field="revenue"><button type="button" class="lr-sort" data-k="revenue">Revenue</button></th>
+            <th data-field="revenue_per_user" data-source="srcx"><button type="button" class="lr-sort" data-k="revenue_per_user">Rev / user</button></th>
+          </tr></thead>
+          <tbody data-draw="srctable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="lr-sec" id="landing">
+      <div class="lr-sec-head">
+        <div>
+          <p class="lr-eyebrow">Landing pages · <span data-draw="rlabel" data-source="rwin">—</span></p>
+          <h2 class="lr-h2">Top 25 pages where returning sessions start<span class="lr-i lr-i--left"><button type="button" class="lr-ibtn" aria-label="What does this mean?">i</button><span class="lr-ipop" role="tooltip"><span class="lr-ien">The first page of a returning session. Eng. rate is the share of sessions that were engaged: 10 seconds or more, two or more pages, or a conversion. Red means under 60%.</span><span class="lr-ihi">Returning session jis page se shuru hua. Eng. rate = kitne sessions engaged the: 10 second ya zyada, 2 ya zyada pages, ya conversion. Laal = 60% se kam.</span></span></span></h2>
+          <p class="lr-sub">The first page of each returning session, for the picked days. (not set) means GA4 logged no page view for the session. Follows the date range above.</p>
+        </div>
+        <button type="button" class="lr-csv" data-csv="landing" title="All 25 landing pages in the current sort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>Download CSV</button>
+      </div>
+      <div class="lr-tablewrap" id="landing-table">
+        <table class="lr-table" data-source="landing" data-row-key="landing_page" data-sort-table="land">
+          <thead><tr>
+            <th data-field="landing_page" class="lr-l"><button type="button" class="lr-sort" data-k="landing_page">Landing page</button></th>
+            <th data-field="page_type" class="lr-l"><button type="button" class="lr-sort" data-k="page_type">Type</button></th>
+            <th data-field="returning_users" aria-sort="descending"><button type="button" class="lr-sort" data-k="returning_users">Ret. users</button></th>
+            <th data-field="sessions"><button type="button" class="lr-sort" data-k="sessions">Sessions</button></th>
+            <th data-field="engagement_rate_pct"><button type="button" class="lr-sort" data-k="engagement_rate_pct">Eng. rate</button></th>
+            <th data-field="add_to_cart"><button type="button" class="lr-sort" data-k="add_to_cart">ATC</button></th>
+            <th data-field="atc_per_1k_sessions" data-source="landx"><button type="button" class="lr-sort" data-k="atc_per_1k_sessions">ATC / 1k sess.</button></th>
+            <th data-field="purchases"><button type="button" class="lr-sort" data-k="purchases">Purch.</button></th>
+            <th data-field="revenue"><button type="button" class="lr-sort" data-k="revenue">Revenue</button></th>
+          </tr></thead>
+          <tbody data-draw="landtable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="lr-foot" id="notes">
+      <details>
+        <summary>Definitions and data notes</summary>
+        <ul>
+          <li>Returning user: a user with a GA4 session number above 1, so GA4 has seen the same browser or device before. It is not a repeat purchaser.</li>
+          <li>All numbers are read live from BigQuery for the dates you pick and compared with the same number of days just before. Unique users are counted across the whole range, not added up day by day.</li>
+          <li>GA4 numbers come from the raw GA4 export (property 478308692) through the table ga4_dashboard.returning_users_sessions, rebuilt every 6 hours by the scheduled query "Returning users sessions refresh". GA4's own reports estimate users, so their returning users and sessions run about 15 to 20% lower than these exact counts.</li>
+          <li>Source, medium and campaign are GA4's session last-click attribution. Landing page is the first page view of the session.</li>
+          <li>Add to cart: a phone-number gate after add to cart since 1 Oct 2026 lowers tracked add-to-cart counts.</li>
+          <li>GA4 purchase capture under-counts. Use Shopify or the CRM for reconciliation-grade revenue.</li>
+          <li>Spend: Google Ads from the Google Ads export, Meta from ds_imputed_reporting.meta_ad_lvl_spends, Criteo and RTB House from their BigQuery reports. Top-of-funnel campaigns (name contains "tof") and Criteo "Acquisition" are left out.</li>
+          <li>Deals: Zoho CRM deals created in the range, matched to platform and campaign by UTM source and UTM campaign.</li>
+        </ul>
+      </details>
+    </footer>
+  </main>
+</div>
+
+<script>
+(function () {
+  const L = window.LR = {};
+  L.FIRST = '2026-11-10'; L.LAST = '2026-12-09';
+  const nf0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+  const nf1 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const nf2 = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  L.n0 = (v) => v == null || isNaN(v) ? '—' : nf0.format(v);
+  L.n1 = (v) => v == null || isNaN(v) ? '—' : nf1.format(v);
+  L.inr = (v) => v == null || isNaN(v) ? '—' : '₹' + nf0.format(Math.round(v));
+  L.inrS = (v) => {
+    if (v == null || isNaN(v)) return '—';
+    const a = Math.abs(v);
+    if (a >= 1e7) return '₹' + nf2.format(v / 1e7) + ' Cr';
+    if (a >= 1e5) return '₹' + nf2.format(v / 1e5) + ' L';
+    if (a >= 1e3) return '₹' + nf1.format(v / 1e3) + 'K';
+    return '₹' + nf0.format(v);
+  };
+  L.pct = (v, d) => v == null || isNaN(v) ? '—' : Number(v).toFixed(d == null ? 1 : d) + '%';
+  L.signed = (v) => v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(1) + '%';
+  L.x = (v) => v == null || isNaN(v) ? '—' : Number(v).toFixed(2) + '×';
+  L.parse = (s) => new Date(s + 'T00:00:00Z');
+  L.iso = d3.utcFormat('%Y-%m-%d');
+  L.dShort = d3.utcFormat('%-d %b');
+  L.dLong = d3.utcFormat('%a %-d %b');
+  L.fmt = (m, v, unit) => {
+    if (v == null || isNaN(v)) return '—';
+    if (m === 'revenue' || m === 'aov') return L.inr(v);
+    if (m === 'returning_users' && unit === 'avg per day') return Number.isInteger(Number(v)) ? L.n0(v) : L.n1(v);
+    if (m === 'returning_share_pct') return L.pct(v);
+    if (m === 'atc_rate' || m === 'purchase_rate') return L.pct(v, 2);
+    if (m === 'checkout_rate') return L.pct(v, 1);
+    return L.n0(v);
+  };
+  L.css = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
+  L.rwin = () => { const w = dash.data('rwin'); return w.status === 'ok' && w.data[0] ? w.data[0] : null; };
+  L.rangeTxt = () => { const w = L.rwin(); return w ? L.dShort(L.parse(w.from)) + ' to ' + L.dShort(L.parse(w.to)) : '…'; };
+  L.rangeSlug = () => { const w = L.rwin(); return w ? w.from + '_to_' + w.to : 'range'; };
+  dash.draw('rlabel', (el) => { el.textContent = L.rangeTxt(); });
+  dash.draw('datathru', (el) => { const d = dash.data('daily'); el.textContent = d.status === 'ok' && d.data.length ? 'data to ' + L.dShort(L.parse(d.data[d.data.length - 1].date)) + ' ' + d.data[d.data.length - 1].date.slice(0, 4) : d.status === 'error' ? 'data could not load' : 'loading…'; });
+  dash.draw('ydaychip', (el) => { const d = dash.data('daily'); el.textContent = d.status === 'ok' && d.data.length ? 'Yesterday (' + L.dShort(L.parse(d.data[d.data.length - 1].date)) + ')' : 'Yesterday'; });
+  L.platColor = { 'Google': 'var(--lr-c1)', 'Criteo': 'var(--lr-c2)', 'Meta': 'var(--lr-c3)', 'RTB House': 'var(--lr-c4)' };
+  L.sort = { camp: { k: 'returning_users', dir: -1 }, src: { k: 'returning_users', dir: -1 }, land: { k: 'returning_users', dir: -1 } };
+  L.sortRows = (rows, s) => [...rows].sort((a, b) => {
+    const x = a[s.k], y = b[s.k];
+    if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+    if (typeof x === 'string') return s.dir * x.localeCompare(y);
+    return s.dir * (x - y);
+  });
+  L.tip = (host) => {
+    let t = host.querySelector(':scope > .lr-tip');
+    if (!t) { t = document.createElement('div'); t.className = 'lr-tip'; t.hidden = true; host.appendChild(t); }
+    return t;
+  };
+  L.place = (host, t, px, py) => {
+    const W = host.clientWidth, tw = t.offsetWidth, th = t.offsetHeight;
+    let left = px + 14; if (left + tw > W) left = px - tw - 14; if (left < 0) left = 0;
+    let top = py - th - 10; if (top < 0) top = py + 14;
+    t.style.left = left + 'px'; t.style.top = top + 'px';
+  };
+  L.line = (parent, text, cls) => { const s = document.createElement(cls ? 'div' : 'div'); if (cls) s.className = cls; s.textContent = text; parent.appendChild(s); return s; };
+  L.tipRows = (t, rows) => {
+    t.replaceChildren();
+    rows.forEach(([a, b, muted]) => {
+      const d = document.createElement('div'); if (muted) d.className = 'lr-tip-muted';
+      if (b == null) { const s = document.createElement('b'); s.textContent = a; d.appendChild(s); }
+      else { d.append(a + ' '); const s = document.createElement('b'); s.textContent = b; d.appendChild(s); }
+      t.appendChild(d);
+    });
+  };
+  L.reduced = () => !matchMedia('(prefers-reduced-motion: no-preference)').matches;
+
+  L.theme = () => {
+    let dark = null;
+    const probe = document.querySelector('.lr-probe');
+    if (probe) {
+      const m = getComputedStyle(probe).backgroundColor.match(/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/);
+      if (m) { const r = +m[1], g = +m[2], b = +m[3]; dark = (0.2126 * r + 0.7152 * g + 0.0722 * b) < 110; }
+    }
+    if (dark === null) dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    document.querySelectorAll('.lr').forEach((el) => el.classList.remove('lr-dark'));
+  };
+  L.theme();
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { L.theme(); dash.draw('trend'); dash.draw('ribbon'); }); } catch (e) {}
+  try { new MutationObserver(() => L.theme()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] }); } catch (e) {}
+})();
+</script>
+
+<script>
+/* Calculations shown in Sources */
+dash.calc('window', {
+  inputs: ['daily'],
+  title: 'Selected days and comparison days',
+  description: 'The days picked in the date filter, and the same number of days just before them.',
+  fn: (daily) => {
+    const p = dash.params();
+    const dates = daily.map((r) => r.date).sort().filter((d) => d >= window.LR.FIRST);
+    if (!dates.length) return [];
+    let from = p.from || dates[0], to = p.to || dates[dates.length - 1];
+    if (from > to) { const s = from; from = to; to = s; }
+    const sel = dates.filter((d) => d >= from && d <= to);
+    if (!sel.length) return [];
+    const n = sel.length, full = n === dates.length;
+    const day = 864e5, iso = (t) => new Date(t).toISOString().slice(0, 10);
+    let prev_from = null, prev_to = null, prev_kind;
+    if (p.cmp === 'off') prev_kind = 'off';
+    else {
+      const start = Date.parse(sel[0] + 'T00:00:00Z');
+      prev_from = iso(start - n * day); prev_to = iso(start - day);
+      prev_kind = 'window';
+    }
+    return [{ from: sel[0], to: sel[n - 1], days: n, full: true, all: full, prev_from, prev_to, prev_kind }];
+  }
+});
+
+dash.calc('period', {
+  inputs: ['daily', 'totals', 'window'],
+  title: 'KPIs for the selected days',
+  description: 'Totals for the picked days from BigQuery, unique returning users across the range, compared with the same number of days before.',
+  fn: (daily, totals, win) => {
+    const w = win && win[0];
+    if (!w) return [];
+    const T = {}; totals.forEach((r) => { T[r.metric] = r; });
+    const pick = (a, b) => daily.filter((r) => r.date >= a && r.date <= b);
+    const sum = (rows, k) => rows.reduce((s, r) => s + Number(r[k] || 0), 0);
+    const cur = pick(w.from, w.to);
+    const prev = w.prev_kind === 'window' ? pick(w.prev_from, w.prev_to) : null;
+    const keys = ['sessions', 'product_views', 'add_to_cart', 'begin_checkout', 'purchases', 'revenue'];
+    const C = {}, P = {};
+    keys.forEach((k) => {
+      C[k] = T[k] ? T[k].current : sum(cur, k); P[k] = w.prev_kind === 'window' && T[k] ? T[k].previous : null;
+    });
+    let unit;
+    unit = 'unique';
+    C.returning_users = T.returning_users ? T.returning_users.current : null;
+    P.returning_users = w.prev_kind === 'window' && T.returning_users ? T.returning_users.previous : null;
+    const ratio = (a, b, m, d) => (a == null || b == null || !b) ? null : Math.round(a / b * m * Math.pow(10, d)) / Math.pow(10, d);
+    const derive = (S) => ({
+      aov: ratio(S.revenue, S.purchases, 1, 0),
+      atc_rate: ratio(S.add_to_cart, S.product_views, 100, 2),
+      checkout_rate: ratio(S.begin_checkout, S.add_to_cart, 100, 1),
+      purchase_rate: ratio(S.purchases, S.begin_checkout, 100, 2)
+    });
+    Object.assign(C, derive(C)); Object.assign(P, derive(P));
+    const metrics = ['returning_users'].concat(keys, ['aov', 'atc_rate', 'checkout_rate', 'purchase_rate']);
+    return metrics.map((m) => {
+      const c = C[m] == null ? null : C[m], p = P[m] == null ? null : P[m];
+      return { metric: m, current: c, previous: p, change_pct: (c != null && p) ? Math.round((c / p - 1) * 1000) / 10 : null, unit: m === 'returning_users' ? unit : '' };
+    });
+  }
+});
+
+dash.calc('trend', {
+  inputs: ['daily', 'window'],
+  title: 'Daily rows for the selected days',
+  description: 'Each selected day, with the matching comparison day (first with first, and so on) where the daily rows have it.',
+  fn: (daily, win) => {
+    const w = win && win[0];
+    if (!w) return [];
+    const byDate = (a, b) => (a.date < b.date ? -1 : 1);
+    const cur = daily.filter((r) => r.date >= w.from && r.date <= w.to).sort(byDate);
+    const prev = w.prev_kind === 'window' ? daily.filter((r) => r.date >= w.prev_from && r.date <= w.prev_to).sort(byDate) : [];
+    const M = ['returning_users', 'sessions', 'product_views', 'add_to_cart', 'begin_checkout', 'purchases', 'revenue', 'returning_share_pct'];
+    return cur.map((r, i) => {
+      const o = { date: r.date, day: i + 1 };
+      M.forEach((k) => { o[k] = Number(r[k]); });
+      const q = prev[i];
+      o.prev_date = q ? q.date : null;
+      M.forEach((k) => { o['prev_' + k] = q ? Number(q[k]) : null; });
+      return o;
+    });
+  }
+});
+
+dash.calc('intent', {
+  inputs: ['newvsreturning'],
+  title: 'Returning vs new, per user',
+  description: 'Actions per returning user divided by actions per new user, over the picked days.',
+  fn: (segments) => {
+    const n = segments.find((s) => s.segment === 'New'), r = segments.find((s) => s.segment === 'Returning');
+    if (!n || !r) return [];
+    const per = (s, k) => (s.users ? s[k] / s.users : 0);
+    return [['product_views', 'Product views per user'], ['add_to_cart', 'Add to cart per user'], ['begin_checkout', 'Checkouts per user'], ['purchases', 'Purchases per user']]
+      .map(([k, label]) => ({ metric: k, label, ratio: per(n, k) > 0 ? Math.round(per(r, k) / per(n, k) * 100) / 100 : null }));
+  }
+});
+
+dash.calc('platx', {
+  inputs: ['platforms'],
+  title: 'Platform shares and cost per deal',
+  description: 'Each platform as a share of total spend, returning users, deals and returning revenue, plus spend per Zoho deal. The Total row adds the four platforms.',
+  fn: (platforms) => {
+    const tot = (k) => platforms.reduce((s, p) => s + Number(p[k] || 0), 0);
+    const T = { spend: tot('spend'), returning_users: tot('returning_users'), deals: tot('deals'), revenue: tot('revenue'), purchases: tot('purchases'), campaigns: tot('campaigns'), clicks: tot('clicks'), sessions: tot('sessions'), add_to_cart: tot('add_to_cart'), begin_checkout: tot('begin_checkout') };
+    const sh = (v, t) => t ? Math.round(v / t * 1000) / 10 : 0;
+    const rows = platforms.map((p) => ({
+      platform: p.platform,
+      cost_per_deal: p.deals ? Math.round(p.spend / p.deals) : null,
+      spend_share_pct: sh(p.spend, T.spend), users_share_pct: sh(p.returning_users, T.returning_users),
+      deals_share_pct: sh(p.deals, T.deals), revenue_share_pct: sh(p.revenue, T.revenue)
+    }));
+    rows.push({ platform: 'Total', campaigns: T.campaigns, clicks: T.clicks, sessions: T.sessions, add_to_cart: T.add_to_cart, begin_checkout: T.begin_checkout, cpc: Math.round(T.spend / T.clicks * 100) / 100, spend: T.spend, returning_users: T.returning_users, deals: T.deals, revenue: T.revenue, purchases: T.purchases,
+      roas: Math.round(T.revenue / T.spend * 100) / 100, cost_per_deal: Math.round(T.spend / T.deals) });
+    return rows;
+  }
+});
+
+dash.calc('srcx', {
+  inputs: ['sources'],
+  title: 'Source / medium ratios',
+  description: 'Add to cart per 1,000 sessions and GA4 revenue per returning user for each source / medium.',
+  fn: (sources) => sources.map((s) => ({
+    source_medium: s.source_medium,
+    atc_per_1k_sessions: s.sessions ? Math.round(s.add_to_cart / s.sessions * 10000) / 10 : null,
+    revenue_per_user: s.returning_users ? Math.round(s.revenue / s.returning_users * 100) / 100 : null
+  }))
+});
+
+dash.calc('landx', {
+  inputs: ['landing'],
+  title: 'Landing page add-to-cart rate',
+  description: 'Add to cart per 1,000 returning sessions for each landing page.',
+  fn: (landing) => landing.map((r) => ({
+    landing_page: r.landing_page,
+    atc_per_1k_sessions: r.sessions ? Math.round(r.add_to_cart / r.sessions * 10000) / 10 : null
+  }))
+});
+</script>
+
+<script>
+/* Controls: listen, and reflect state through class / hidden / value only */
+(function () {
+  const L = window.LR;
+  const setRange = (from, to) => { if (from > to) { const s = from; from = to; to = s; } dash.setParams({ from, to }); };
+  document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+    const n = Number(b.dataset.preset);
+    const from = L.iso(new Date(L.parse(L.LAST).getTime() - (n - 1) * 864e5));
+    setRange(from < L.FIRST ? L.FIRST : from, L.LAST);
+  }));
+  const inFrom = document.getElementById('lr-from'), inTo = document.getElementById('lr-to');
+  [inFrom, inTo].forEach((el) => {
+    if (!el) return;
+    el.addEventListener('change', () => {
+      if (!(el.value && el.validity.valid)) return;
+      const p = dash.params();
+      if (el === inFrom) setRange(el.value, p.to || L.LAST); else setRange(p.from || L.FIRST, el.value);
+    });
+    el.addEventListener('blur', () => { const p = dash.params(); el.value = el === inFrom ? (p.from || L.FIRST) : (p.to || L.LAST); });
+  });
+  document.querySelectorAll('[data-cmp]').forEach((b) => b.addEventListener('click', () => dash.setParams({ cmp: b.dataset.cmp })));
+  document.querySelectorAll('[data-tm]').forEach((b) => b.addEventListener('click', () => dash.setParams({ tm: b.dataset.tm })));
+  document.querySelectorAll('[data-plat]').forEach((b) => b.addEventListener('click', () => dash.setParams({ plat: b.dataset.plat })));
+  document.querySelectorAll('[data-grp]').forEach((b) => b.addEventListener('click', () => dash.setParams({ grp: b.dataset.grp })));
+  document.querySelectorAll('#lr-reset').forEach((b) => b.addEventListener('click', () => dash.resetParams()));
+  const drawFor = { camp: 'camptable', src: 'srctable', land: 'landtable' };
+  document.querySelectorAll('table[data-sort-table]').forEach((tbl) => {
+    const id = tbl.dataset.sortTable;
+    tbl.querySelectorAll('.lr-sort').forEach((btn) => btn.addEventListener('click', () => {
+      const s = L.sort[id], k = btn.dataset.k;
+      if (s.k === k) s.dir = -s.dir; else { s.k = k; s.dir = (k === 'campaign' || k === 'platform' || k === 'source_medium' || k === 'channel_group' || k === 'landing_page' || k === 'page_type') ? 1 : -1; }
+      tbl.querySelectorAll('th').forEach((th) => {
+        const b = th.querySelector('.lr-sort');
+        if (b && b.dataset.k === s.k) th.setAttribute('aria-sort', s.dir < 0 ? 'descending' : 'ascending'); else th.removeAttribute('aria-sort');
+      });
+      dash.draw(drawFor[id]);
+    }));
+  });
+
+  dash.onData(() => {
+    L.theme();
+    const p = dash.params();
+    const w = dash.data('window');
+    const W = w.status === 'ok' && w.data[0];
+    const full = !W || W.full;
+    const hasCmp = !!W && W.prev_kind === 'window';
+    document.querySelectorAll('.lr-v-full').forEach((el) => { el.hidden = !full; });
+    document.querySelectorAll('.lr-v-sub').forEach((el) => { el.hidden = full; });
+    document.querySelectorAll('.lr-v-cmp').forEach((el) => { el.hidden = !hasCmp; });
+    document.querySelectorAll('.lr-v-win').forEach((el) => { el.hidden = !(W && W.prev_kind === 'window'); });
+    const from = (W && W.from) || p.from || L.FIRST, to = (W && W.to) || p.to || L.LAST;
+    if (inFrom && document.activeElement !== inFrom) inFrom.value = from;
+    if (inTo && document.activeElement !== inTo) inTo.value = to;
+    document.querySelectorAll('[data-preset]').forEach((b) => {
+      const n = Number(b.dataset.preset);
+      const pf = L.iso(new Date(L.parse(L.LAST).getTime() - (n - 1) * 864e5));
+      const on = to === L.LAST && from === (pf < L.FIRST ? L.FIRST : pf);
+      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const tog = (sel, attr, val) => document.querySelectorAll(sel).forEach((b) => { const on = b.getAttribute(attr) === val; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    tog('[data-cmp]', 'data-cmp', p.cmp === 'off' ? 'off' : 'prev');
+    tog('[data-tm]', 'data-tm', p.tm || 'returning_users');
+    tog('[data-plat]', 'data-plat', p.plat || 'all');
+    tog('[data-grp]', 'data-grp', p.grp || 'all');
+    const pd = dash.data('kpis');
+    const srcOn = !!(p.src || '');
+    document.querySelectorAll('.lr-v-kcmp').forEach((el) => { const r = pd.status === 'ok' ? pd.data.find((x) => x.metric === el.dataset.metric) : null; el.hidden = !(r && r.previous != null); });
+    document.querySelectorAll('.lr-v-all').forEach((el) => { el.hidden = srcOn; });
+    document.querySelectorAll('#summary .lr-spark').forEach((el) => { el.hidden = srcOn; });
+    document.querySelectorAll('.lr-kpi').forEach((card) => {
+      const v = card.querySelector('[data-metric]');
+      const r = pd.status === 'ok' && v ? pd.data.find((x) => x.metric === v.dataset.metric) : null;
+      const c = r ? r.change_pct : null;
+      card.classList.toggle('is-bad', c != null && c < 0);
+      card.classList.toggle('is-good', c != null && c > 0);
+    });
+  });
+})();
+</script>
+
+<script>
+/* Headline numbers and words */
+(function () {
+  const L = window.LR;
+  const dsOf = (el) => (el.dataset.source || 'period').split(' ')[0];
+  const row = (m, ds) => { const d = dash.data(ds || 'period'); return d.status === 'ok' ? d.data.find((r) => r.metric === m) : null; };
+  dash.draw('kv', (el) => {
+    const ds = dsOf(el), r = row(el.dataset.metric, ds), f = el.dataset.f || 'current';
+    el.textContent = !r ? '—' : ds === 'kpis' ? L.fmtK(r.metric, r[f], r.basis) : L.fmt(r.metric, r[f], r.unit);
+  });
+  dash.draw('pill', (el) => {
+    const r = row(el.dataset.metric, dsOf(el));
+    const v = r ? r.change_pct : null;
+    el.textContent = v == null ? '—' : L.signed(v);
+    el.classList.toggle('lr-up', v != null && v > 0);
+    el.classList.toggle('lr-down', v != null && v < 0);
+  });
+  const win = () => { const w = dash.data('window'); return w.status === 'ok' ? w.data[0] : null; };
+  dash.draw('wdate', (el) => {
+    const w = win();
+    el.textContent = w ? L.dShort(L.parse(w[el.dataset.k])) + (el.dataset.k === 'to' ? ' ' + w.to.slice(0, 4) : '') : '—';
+  });
+  dash.draw('prevlabel', (el) => {
+    const w = win();
+    el.textContent = w && w.prev_from ? L.dShort(L.parse(w.prev_from)) + ' – ' + L.dShort(L.parse(w.prev_to)) : '—';
+  });
+  const note = (el, onHero) => {
+    const w = win();
+    if (!w) { el.textContent = '—'; return; }
+    const range = (a, b) => L.dShort(L.parse(a)) + ' – ' + L.dShort(L.parse(b));
+    const sel = range(w.from, w.to) + ' (' + w.days + (w.days === 1 ? ' day' : ' days') + ')';
+    const b = (t) => { const x = document.createElement('b'); x.textContent = t; return x; };
+    if (w.prev_kind === 'window') el.replaceChildren('Showing ', b(sel), ', compared with the ' + w.days + ' days before: ', b(range(w.prev_from, w.prev_to)), '.');
+    else if (w.prev_kind === 'outside') el.replaceChildren('Showing ', b(sel), '. The ' + w.days + ' days before (' + range(w.prev_from, w.prev_to) + ') fall outside the data, so there is no comparison.');
+    else el.replaceChildren('Showing ', b(sel), ' with comparison turned off.');
+  };
+  dash.draw('cmpnote', (el) => note(el, true));
+  dash.draw('cmpnote2', (el) => note(el, false));
+})();
+</script>
+
+<script>
+/* Day ribbon: drag to choose the date range */
+(function () {
+  const L = window.LR;
+  dash.draw('ribbon', (el) => {
+    const d = dash.data('daily');
+    if (d.status !== 'ok' || !d.data.length) { el.textContent = d.status === 'error' ? 'The daily rows could not load.' : '—'; return; }
+    const rows = [...d.data].filter((r) => r.date >= L.FIRST).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const w = dash.data('window'); const W = w.status === 'ok' ? w.data[0] : null;
+    const width = Math.max(260, el.clientWidth || 600), n = rows.length, gap = width < 480 ? 1.5 : 3;
+    const cw = (width - gap * (n - 1)) / n, top = 16, ch = 34, H = top + ch + 30;
+    const lo = L.css(el, '--lr-rib-lo') || '#F1E1DE', hi = L.css(el, '--lr-rib-hi') || '#8E2E3C', gold = L.css(el, '--lr-gold') || '#C08A3E', ink = L.css(el, '--lr-ink') || '#34272A', muted = L.css(el, '--lr-muted') || '#7B6B6D';
+    const ext = d3.extent(rows, (r) => +r.returning_share_pct);
+    const col = d3.scaleLinear().domain(ext).range([lo, hi]).interpolate(d3.interpolateRgb);
+    const rev = d3.scaleSqrt().domain([0, d3.max(rows, (r) => +r.revenue) || 1]).range([3, 7]);
+    const xi = (i) => i * (cw + gap);
+    el.replaceChildren();
+    const readout = document.createElement('div'); readout.className = 'lr-readout';
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${width} ${H}`).attr('height', H)
+      .attr('role', 'img').attr('aria-label', 'Thirty day ribbon of returning share; drag to choose a date range');
+    el.appendChild(readout);
+    const inSel = (r) => W && r.date >= W.from && r.date <= W.to;
+    const inPrev = (r) => W && W.prev_kind === 'window' && r.date >= W.prev_from && r.date <= W.prev_to;
+    const cells = svg.append('g').selectAll('rect').data(rows).join('rect')
+      .attr('x', (r, i) => xi(i)).attr('y', top).attr('width', Math.max(1, cw)).attr('height', ch).attr('rx', Math.min(3, cw / 3))
+      .style('fill', (r) => col(+r.returning_share_pct))
+      .style('opacity', (r) => (inSel(r) ? 1 : 0.3)).style('stroke', (r) => (inSel(r) ? 'var(--lr-line)' : 'none'));
+    svg.append('g').selectAll('path').data(rows.map((r, i) => ({ r, i })).filter((o) => +o.r.purchases > 0)).join('path')
+      .attr('d', (o) => { const s = rev(+o.r.revenue), cx = xi(o.i) + cw / 2, cy = top - s - 2; return `M${cx},${cy - s}L${cx + s},${cy}L${cx},${cy + s}L${cx - s},${cy}Z`; })
+      .style('fill', gold).style('opacity', (o) => (inSel(o.r) ? 1 : 0.45));
+    svg.append('g').selectAll('line').data(rows.map((r, i) => ({ r, i })).filter((o) => inPrev(o.r))).join('line')
+      .attr('x1', (o) => xi(o.i)).attr('x2', (o) => xi(o.i) + cw).attr('y1', top + ch + 5).attr('y2', top + ch + 5)
+      .style('stroke', gold).style('stroke-width', 2).style('stroke-dasharray', '3 2');
+    const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(width / (width < 520 ? 48 : 56)))));
+    svg.append('g').selectAll('text').data(rows.map((r, i) => ({ r, i })).filter((o) => (n - 1 - o.i) % every === 0)).join('text')
+      .attr('x', (o) => xi(o.i) + cw / 2).attr('y', H - 4).attr('text-anchor', (o) => (o.i === 0 ? 'start' : o.i === n - 1 ? 'end' : 'middle'))
+      .style('fill', muted).style('font', '11px var(--lr-sans)').text((o) => L.dShort(L.parse(o.r.date)));
+    const show = (r) => {
+      readout.textContent = r ? `${L.dLong(L.parse(r.date))} · ${L.n0(+r.returning_users)} returning users · ${L.pct(+r.returning_share_pct)} share · ${+r.purchases} purchase${+r.purchases === 1 ? '' : 's'}${+r.revenue ? ' · ' + L.inr(+r.revenue) : ''}` : 'Point at a day for its numbers.';
+    };
+    show(null);
+    const idx = (ev) => {
+      const pt = d3.pointer(ev, svg.node());
+      const scale = width / (svg.node().getBoundingClientRect().width || width);
+      return Math.max(0, Math.min(n - 1, Math.floor((pt[0] * (scale === 0 ? 1 : 1)) / (cw + gap))));
+    };
+    let start = null;
+    const paint = (a, b) => { const lo2 = Math.min(a, b), hi2 = Math.max(a, b); cells.style('opacity', (r, i) => (i >= lo2 && i <= hi2 ? 1 : 0.32)); };
+    svg.on('pointerdown', (ev) => { start = idx(ev); paint(start, start); try { svg.node().setPointerCapture(ev.pointerId); } catch (e) {} ev.preventDefault(); })
+      .on('pointermove', (ev) => { const i = idx(ev); show(rows[i]); if (start != null) paint(start, i); })
+      .on('pointerleave', () => { if (start == null) show(null); })
+      .on('pointerup', (ev) => {
+        if (start == null) return;
+        const i = idx(ev), a = Math.min(start, i), b = Math.max(start, i); start = null;
+        dash.setParams({ from: rows[a].date, to: rows[b].date });
+      })
+      .on('pointercancel', () => { start = null; dash.draw('ribbon'); });
+  });
+})();
+</script>
+
+<script>
+/* Sparklines and the trend chart */
+(function () {
+  const L = window.LR;
+  dash.draw('spark', (el) => {
+    const t = dash.data('trend'), m = el.dataset.metric;
+    el.replaceChildren();
+    if (t.status !== 'ok' || t.data.length < 2) return;
+    const W = el.clientWidth || 160, H = 34;
+    const x = d3.scaleLinear().domain([0, t.data.length - 1]).range([2, W - 4]);
+    const y = d3.scaleLinear().domain([0, d3.max(t.data, (r) => r[m]) || 1]).range([H - 3, 4]);
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('preserveAspectRatio', 'none').attr('aria-hidden', 'true');
+    svg.append('path').datum(t.data).attr('d', d3.area().x((r, i) => x(i)).y0(H).y1((r) => y(r[m])))
+      .style('fill', 'var(--lr-accent)').style('opacity', 0.1);
+    svg.append('path').datum(t.data).attr('d', d3.line().x((r, i) => x(i)).y((r) => y(r[m])))
+      .style('fill', 'none').style('stroke', 'var(--lr-accent)').style('stroke-width', 1.5);
+    const last = t.data[t.data.length - 1];
+    svg.append('circle').attr('cx', x(t.data.length - 1)).attr('cy', y(last[m])).attr('r', 2.5).style('fill', 'var(--lr-accent)');
+  });
+
+  const labels = { returning_users: 'Returning users', sessions: 'Sessions', add_to_cart: 'Add to cart', revenue: 'Revenue', returning_share_pct: 'Returning share' };
+  let played = false;
+  dash.draw('trend', (el) => {
+    const t = dash.data('trend');
+    if (t.status !== 'ok' || !t.data.length) { el.textContent = t.status === 'error' ? 'This chart could not load.' : '—'; return; }
+    const m = dash.params().tm || 'returning_users';
+    const rows = t.data, n = rows.length;
+    const fy = (v) => (m === 'revenue' ? L.inrS(v) : m === 'returning_share_pct' ? L.pct(v, 0) : L.n0(v));
+    const fv = (v) => L.fmt(m, v);
+    const W = Math.max(280, el.clientWidth || 640), H = Math.round(Math.max(230, Math.min(330, W * 0.4)));
+    const hasPrev = rows.some((r) => r['prev_' + m] != null);
+    const maxV = d3.max(rows, (r) => Math.max(r[m], hasPrev ? (r['prev_' + m] || 0) : 0)) || 1;
+    const y = d3.scaleLinear().domain([0, maxV * 1.12]).nice().range([H - 26, 18]);
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+      .attr('role', 'img').attr('aria-label', `${labels[m]} per day from ${rows[0].date} to ${rows[n - 1].date}`);
+    const yTicks = y.ticks(5);
+    const probe = svg.append('text').attr('class', 'lr-axis-label').text(fy(yTicks[yTicks.length - 1]));
+    const left = Math.ceil((probe.node().getComputedTextLength() || 40) + 12); probe.remove();
+    const right = 46;
+    const x = d3.scaleLinear().domain(n === 1 ? [0.5, 1.5] : [1, n]).range([left, W - right]);
+    const step = n > 1 ? (x(2) - x(1)) : (W - left - right);
+    const g = svg.append('g');
+    rows.forEach((r) => { const wd = L.parse(r.date).getUTCDay(); if (wd === 0 || wd === 6) g.append('rect').attr('x', x(r.day) - step / 2).attr('width', step).attr('y', 14).attr('height', H - 40).style('fill', 'var(--lr-head)').style('opacity', 0.07); });
+    svg.append('g').selectAll('line').data(yTicks).join('line').attr('x1', left).attr('x2', W - right).attr('y1', (v) => y(v)).attr('y2', (v) => y(v)).style('stroke', 'var(--lr-line)');
+    svg.append('g').selectAll('text').data(yTicks).join('text').attr('class', 'lr-axis-label').attr('x', left - 8).attr('y', (v) => y(v) + 4).attr('text-anchor', 'end').text(fy);
+    const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor((W - left - right) / 64))));
+    svg.append('g').selectAll('text').data(rows.filter((r, i) => i === n - 1 || (i % every === 0 && n - 1 - i >= Math.ceil(every * 0.7)))).join('text')
+      .attr('class', 'lr-axis-label').attr('x', (r) => x(r.day)).attr('y', H - 6)
+      .attr('text-anchor', (r) => (r.day === 1 && n > 1 ? 'start' : r.day === n && n > 1 ? 'end' : 'middle')).text((r) => L.dShort(L.parse(r.date)));
+    const gid = 'lrg' + Math.random().toString(36).slice(2, 8);
+    const grad = svg.append('defs').append('linearGradient').attr('id', gid).attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
+    grad.append('stop').attr('offset', '0%').style('stop-color', 'var(--lr-accent)').style('stop-opacity', 0.22);
+    grad.append('stop').attr('offset', '100%').style('stop-color', 'var(--lr-accent)').style('stop-opacity', 0);
+    if (hasPrev) {
+      svg.append('path').datum(rows.filter((r) => r['prev_' + m] != null)).attr('d', d3.line().x((r) => x(r.day)).y((r) => y(r['prev_' + m])))
+        .style('fill', 'none').style('stroke', 'var(--lr-muted)').style('stroke-width', 1.5).style('stroke-dasharray', '4 4').style('opacity', 0.8);
+    }
+    svg.append('path').datum(rows).attr('d', d3.area().x((r) => x(r.day)).y0(y(0)).y1((r) => y(r[m]))).style('fill', `url(#${gid})`);
+    const path = svg.append('path').datum(rows).attr('d', d3.line().x((r) => x(r.day)).y((r) => y(r[m])))
+      .style('fill', 'none').style('stroke', 'var(--lr-accent)').style('stroke-width', 2.4).style('stroke-linejoin', 'round');
+    if (!played && !L.reduced()) {
+      played = true;
+      const len = path.node().getTotalLength();
+      path.style('stroke-dasharray', `${len} ${len}`).style('stroke-dashoffset', len).transition().duration(900).ease(d3.easeCubicOut).style('stroke-dashoffset', 0).on('end', () => path.style('stroke-dasharray', null));
+    }
+    const rs = d3.scaleSqrt().domain([0, d3.max(rows, (r) => r.revenue) || 1]).range([4, 9]);
+    svg.append('g').selectAll('path').data(rows.filter((r) => r.purchases > 0)).join('path')
+      .attr('d', (r) => { const s = rs(r.revenue), cx = x(r.day), cy = y(r[m]); return `M${cx},${cy - s}L${cx + s},${cy}L${cx},${cy + s}L${cx - s},${cy}Z`; })
+      .style('fill', 'var(--lr-gold)').style('stroke', 'var(--lr-paper)').style('stroke-width', 1.5);
+    const last = rows[n - 1];
+    svg.append('circle').attr('cx', x(last.day)).attr('cy', y(last[m])).attr('r', 4).style('fill', 'var(--lr-accent)').style('stroke', 'var(--lr-paper)').style('stroke-width', 2);
+    svg.append('text').attr('x', x(last.day) + 8).attr('y', y(last[m]) + 4).style('fill', 'var(--lr-ink)').style('font', '600 11.5px var(--lr-sans)').text(fy(last[m]));
+    const rule = svg.append('line').attr('y1', 14).attr('y2', H - 26).style('stroke', 'var(--lr-ink)').style('opacity', 0).style('stroke-width', 1);
+    const dot = svg.append('circle').attr('r', 4.5).style('fill', 'var(--lr-paper)').style('stroke', 'var(--lr-accent)').style('stroke-width', 2).style('opacity', 0);
+    const tip = L.tip(el);
+    svg.append('rect').attr('x', left).attr('y', 0).attr('width', W - left - right).attr('height', H).style('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev);
+        const day = Math.max(1, Math.min(n, Math.round(x.invert(px))));
+        const r = rows[day - 1];
+        rule.attr('x1', x(r.day)).attr('x2', x(r.day)).style('opacity', 0.25);
+        dot.attr('cx', x(r.day)).attr('cy', y(r[m])).style('opacity', 1);
+        const lines = [[L.dLong(L.parse(r.date)), null], [labels[m], fv(r[m])]];
+        if (r.prev_date) lines.push([L.dLong(L.parse(r.prev_date)) + ':', fv(r['prev_' + m]), true]);
+        lines.push(['Purchases', String(r.purchases) + (r.revenue ? ' · ' + L.inr(r.revenue) : '')]);
+        L.tipRows(tip, lines); tip.hidden = false;
+        const box = el.getBoundingClientRect(), sb = svg.node().getBoundingClientRect();
+        L.place(el, tip, x(r.day) * (sb.width / W) + (sb.left - box.left), y(r[m]) * (sb.height / H) + (sb.top - box.top));
+      })
+      .on('pointerleave', () => { tip.hidden = true; rule.style('opacity', 0); dot.style('opacity', 0); });
+  });
+})();
+</script>
+
+<script>
+/* Funnel and returning-vs-new intent */
+(function () {
+  const L = window.LR;
+  const stages = [['product_views', 'Product views'], ['add_to_cart', 'Add to cart'], ['begin_checkout', 'Begin checkout'], ['purchases', 'Purchases']];
+  const steps = [null, ['atc_rate', 'of product views'], ['checkout_rate', 'of add to carts'], ['purchase_rate', 'of checkouts']];
+  dash.draw('funnel', (el) => {
+    const d = dash.data('period');
+    if (d.status !== 'ok' || !d.data.length) { el.textContent = d.status === 'error' ? 'The funnel could not load.' : '—'; return; }
+    const R = {}; d.data.forEach((r) => { R[r.metric] = r; });
+    el.replaceChildren();
+    const taper = document.createElement('div'); taper.className = 'lr-taper'; el.appendChild(taper);
+    const W = Math.max(260, el.clientWidth || 600), H = 110;
+    const vals = stages.map(([k]) => Math.max(1, R[k].current || 0));
+    const lg = d3.scaleLog().domain([d3.min(vals), d3.max(vals)]).range([10, H - 8]);
+    const cx = (i) => (W / 4) * (i + 0.5);
+    const pts = [{ x: 0, h: lg(vals[0]) }].concat(vals.map((v, i) => ({ x: cx(i), h: lg(v) })), [{ x: W, h: lg(vals[3]) }]);
+    const svg = d3.select(taper).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('preserveAspectRatio', 'none')
+      .attr('role', 'img').attr('aria-label', 'Funnel shape on a log scale from product views to purchases');
+    const gid = 'lrf' + Math.random().toString(36).slice(2, 8);
+    const gr = svg.append('defs').append('linearGradient').attr('id', gid).attr('x1', 0).attr('x2', 1);
+    gr.append('stop').attr('offset', '0%').style('stop-color', 'var(--lr-c4)');
+    gr.append('stop').attr('offset', '60%').style('stop-color', 'var(--lr-accent)');
+    gr.append('stop').attr('offset', '100%').style('stop-color', 'var(--lr-brown)');
+    svg.append('path').datum(pts).attr('d', d3.area().x((p) => p.x).y0((p) => H / 2 + p.h / 2).y1((p) => H / 2 - p.h / 2)).style('fill', `url(#${gid})`);
+    svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', H / 2).attr('y2', H / 2).style('stroke', 'var(--lr-paper)').style('stroke-width', 1).style('opacity', 0.35);
+    [1, 2, 3].forEach((i) => svg.append('line').attr('x1', W / 4 * i).attr('x2', W / 4 * i).attr('y1', 0).attr('y2', H).style('stroke', 'var(--lr-paper)').style('stroke-width', 2));
+    const grid = document.createElement('div'); grid.className = 'lr-stages'; el.appendChild(grid);
+    stages.forEach(([k, label], i) => {
+      const r = R[k];
+      const s = document.createElement('div'); s.className = 'lr-stage';
+      const h = document.createElement('h4'); h.textContent = label; s.appendChild(h);
+      const v = document.createElement('div'); v.className = 'lr-sv';
+      v.dataset.source = 'period'; v.dataset.field = 'current'; v.dataset.where = 'metric=' + k; v.textContent = L.fmt(k, r.current); s.appendChild(v);
+      const pr = document.createElement('div'); pr.className = 'lr-sp';
+      if (r.previous != null) {
+        const pill = document.createElement('span'); pill.className = 'lr-pill' + (r.change_pct > 0 ? ' lr-up' : r.change_pct < 0 ? ' lr-down' : '');
+        pill.dataset.source = 'period'; pill.dataset.field = 'change_pct'; pill.dataset.where = 'metric=' + k; pill.textContent = L.signed(r.change_pct);
+        pr.append(pill, ' vs ' + L.fmt(k, r.previous));
+      } else pr.textContent = 'No comparison';
+      s.appendChild(pr);
+      if (steps[i]) {
+        const [sk, txt] = steps[i]; const sr = R[sk];
+        const st = document.createElement('div'); st.className = 'lr-step';
+        const b = document.createElement('b'); b.dataset.source = 'period'; b.dataset.field = 'current'; b.dataset.where = 'metric=' + sk; b.textContent = L.fmt(sk, sr.current);
+        const em = document.createElement('em'); em.textContent = txt + (sr.previous != null ? ' (was ' + L.fmt(sk, sr.previous) + ')' : '');
+        st.append(b, ' ', em); s.appendChild(st);
+      }
+      grid.appendChild(s);
+    });
+  });
+
+  dash.draw('intent', (el) => {
+    const d = dash.data('intent');
+    if (d.status !== 'ok' || !d.data.length) { el.textContent = d.status === 'error' ? 'This comparison could not load.' : '—'; return; }
+    const max = (d3.max(d.data, (r) => r.ratio) || 1) * 1.08;
+    el.replaceChildren();
+    d.data.forEach((r) => {
+      const row = document.createElement('div'); row.className = 'lr-irow';
+      const top = document.createElement('div'); top.className = 'lr-irow-top';
+      const l = document.createElement('span'); l.textContent = r.label;
+      const v = document.createElement('b'); v.dataset.source = 'intent'; v.dataset.field = 'ratio'; v.dataset.where = 'metric=' + r.metric; v.textContent = r.ratio == null ? 'no new-user ' + r.label.split(' per ')[0].toLowerCase() : L.x(r.ratio);
+      top.append(l, v);
+      const bar = document.createElement('div'); bar.className = 'lr-ibar';
+      const fill = document.createElement('i'); fill.style.width = ((r.ratio || 0) / max * 100) + '%';
+      const base = document.createElement('s'); base.style.left = (1 / max * 100) + '%';
+      bar.append(fill, base);
+      row.append(top, bar); el.appendChild(row);
+    });
+  });
+})();
+</script>
+
+<script>
+/* Paid campaigns */
+(function () {
+  const L = window.LR;
+  const mk = (tag, cls, text, mark) => {
+    const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text;
+    if (mark) { e.dataset.source = mark[0]; e.dataset.field = mark[1]; e.dataset.where = mark[2]; }
+    return e;
+  };
+  dash.draw('ledger', (el) => {
+    const p = dash.data('platforms'), x = dash.data('platx');
+    if (p.status !== 'ok' || !p.data.length) { el.textContent = p.status === 'error' ? 'Platform totals could not load.' : '—'; return; }
+    const X = {}; if (x.status === 'ok') x.data.forEach((r) => { X[r.platform] = r; });
+    el.replaceChildren();
+    p.data.forEach((r) => {
+      const w = 'platform=' + encodeURIComponent(r.platform);
+      const card = mk('article', 'lr-plat'); card.id = 'platform-' + r.platform.toLowerCase().replace(/\s+/g, '-');
+      const head = mk('div', 'lr-plat-head');
+      const name = mk('div', 'lr-plat-name'); const sw = mk('i'); sw.style.background = L.platColor[r.platform] || 'var(--lr-muted)';
+      name.append(sw, r.platform);
+      const cc = mk('span', 'lr-note', null); cc.append(mk('span', null, String(r.campaigns), ['platforms', 'campaigns', w]), r.campaigns === 1 ? ' campaign' : ' campaigns');
+      head.append(name, cc);
+      const roasWrap = mk('div');
+      const roas = mk('div', 'lr-roas ' + (r.roas >= 1 ? 'is-good' : r.roas < 0.5 ? 'is-bad' : ''), L.x(r.roas), ['platforms', 'roas', w]);
+      roasWrap.append(roas, mk('div', 'lr-roas-l', 'Returning ROAS'));
+      const dl = mk('dl', 'lr-kv');
+      const add = (k, v, mark) => { dl.append(mk('dt', null, k)); dl.append(mk('dd', null, v, mark)); };
+      add('Spend', L.inr(r.spend), ['platforms', 'spend', w]);
+      add('Returning revenue', L.inr(r.revenue), ['platforms', 'revenue', w]);
+      add('Returning users', L.n0(r.returning_users), ['platforms', 'returning_users', w]);
+      add('Users vs prev.', L.signed(r.users_change_pct), ['platforms', 'users_change_pct', w]);
+      add('Zoho deals', L.n0(r.deals), ['platforms', 'deals', w]);
+      add('Spend per deal', X[r.platform] ? L.inr(X[r.platform].cost_per_deal) : '—', ['platx', 'cost_per_deal', w]);
+      add('Purchases', L.n0(r.purchases), ['platforms', 'purchases', w]);
+      card.append(head, roasWrap, dl);
+      el.appendChild(card);
+    });
+  });
+  dash.draw('camptotal', (el) => {
+    const x = dash.data('platx');
+    const t = x.status === 'ok' ? x.data.find((r) => r.platform === 'Total') : null;
+    if (!t) { el.textContent = '—'; return; }
+    const w = 'platform=Total';
+    const b = (v, f) => mk('b', null, v, ['platx', f, w]);
+    el.replaceChildren('All four platforms: ', b(L.inr(t.spend), 'spend'), ' spend, ', b(L.n0(t.returning_users), 'returning_users'), ' returning users, ',
+      b(L.n0(t.deals), 'deals'), ' Zoho deals (', b(L.inr(t.cost_per_deal), 'cost_per_deal'), ' each), ', b(L.n0(t.purchases), 'purchases'), ' tracked purchases worth ',
+      b(L.inr(t.revenue), 'revenue'), ', a returning ROAS of ', b(L.x(t.roas), 'roas'), '.');
+  });
+
+  dash.draw('shares', (el) => {
+    const x = dash.data('platx');
+    if (x.status !== 'ok' || !x.data.length) { el.textContent = x.status === 'error' ? 'This chart could not load.' : '—'; return; }
+    const plats = x.data.filter((r) => r.platform !== 'Total');
+    const bars = [['spend_share_pct', 'Spend'], ['users_share_pct', 'Returning users'], ['deals_share_pct', 'Zoho deals'], ['revenue_share_pct', 'Returning revenue']];
+    const W = Math.max(260, el.clientWidth || 500), lw = W < 420 ? 0 : 118, bh = 24, gap = W < 420 ? 26 : 14;
+    const H = bars.length * (bh + gap) + (W < 420 ? 0 : 0);
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Each platform share of spend, returning users, deals and returning revenue');
+    const xs = d3.scaleLinear().domain([0, 100]).range([lw, W - 2]);
+    const tip = L.tip(el);
+    bars.forEach(([k, label], i) => {
+      const y0 = i * (bh + gap) + (W < 420 ? 16 : 0);
+      svg.append('text').attr('x', W < 420 ? 0 : 0).attr('y', W < 420 ? y0 - 5 : y0 + bh / 2 + 4).style('fill', 'var(--lr-ink)').style('font', '500 12px var(--lr-sans)').text(label);
+      let acc = 0;
+      plats.forEach((p) => {
+        const v = p[k] || 0; const x0 = xs(acc), x1 = xs(acc + v); acc += v;
+        if (v <= 0) return;
+        svg.append('rect').attr('x', x0).attr('y', y0).attr('width', Math.max(0, x1 - x0 - 1)).attr('height', bh)
+          .style('fill', L.platColor[p.platform])
+          .on('pointermove', (ev) => {
+            L.tipRows(tip, [[p.platform, null], [label + ' share', L.pct(v)]]); tip.hidden = false;
+            const box = el.getBoundingClientRect(); L.place(el, tip, ev.clientX - box.left, ev.clientY - box.top);
+          }).on('pointerleave', () => { tip.hidden = true; });
+        if (x1 - x0 > 34) {
+          svg.append('text').attr('x', x0 + 6).attr('y', y0 + bh / 2 + 4).style('font', '600 11px var(--lr-sans)')
+            .style('fill', p.platform === 'Meta' || p.platform === 'Google' ? 'var(--lr-paper)' : 'var(--lr-ink)').style('pointer-events', 'none').text(Math.round(v) + '%');
+        }
+      });
+    });
+  });
+
+  dash.draw('bubble', (el) => {
+    const c = dash.data('campaigns');
+    if (c.status !== 'ok' || !c.data.length) { el.textContent = c.status === 'error' ? 'This chart could not load.' : '—'; return; }
+    const rows = c.data.filter((r) => r.spend > 0 && r.returning_users > 0);
+    if (!rows.length) { el.textContent = 'No campaign has both spend and returning users in these days.'; return; }
+    const W = Math.max(260, el.clientWidth || 500), H = Math.round(Math.max(280, Math.min(360, W * 0.72)));
+    const m = { l: 46, r: 14, t: 14, b: 34 };
+    const x = d3.scaleLog().domain([d3.min(rows, (r) => r.spend) * 0.8, d3.max(rows, (r) => r.spend) * 1.25]).range([m.l, W - m.r]);
+    const y = d3.scaleLog().domain([d3.min(rows, (r) => r.returning_users) * 0.7, d3.max(rows, (r) => r.returning_users) * 1.5]).range([H - m.b, m.t]);
+    const r = d3.scaleSqrt().domain([0, d3.max(rows, (d) => d.deals) || 1]).range([3.5, W < 420 ? 14 : 20]);
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Campaign spend against returning users, dot size by Zoho deals');
+    const xt = [100, 1000, 5000, 10000, 50000, 100000, 500000, 1000000].filter((v) => v >= x.domain()[0] && v <= x.domain()[1]);
+    const yt = [1, 10, 50, 100, 500, 1000, 5000, 10000, 50000].filter((v) => v >= y.domain()[0] && v <= y.domain()[1]);
+    svg.append('g').selectAll('line').data(xt).join('line').attr('x1', x).attr('x2', x).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--lr-line)');
+    svg.append('g').selectAll('line').data(yt).join('line').attr('y1', y).attr('y2', y).attr('x1', m.l).attr('x2', W - m.r).style('stroke', 'var(--lr-line)');
+    svg.append('g').selectAll('text').data(xt).join('text').attr('class', 'lr-axis-label').attr('x', x).attr('y', H - m.b + 16).attr('text-anchor', 'middle').text((v) => L.inrS(v));
+    svg.append('g').selectAll('text').data(yt).join('text').attr('class', 'lr-axis-label').attr('x', m.l - 6).attr('y', (v) => y(v) + 4).attr('text-anchor', 'end').text((v) => (v >= 1000 ? v / 1000 + 'K' : v));
+    svg.append('text').attr('class', 'lr-axis-label').attr('x', W - m.r).attr('y', H - 4).attr('text-anchor', 'end').text('Spend →');
+    svg.append('text').attr('class', 'lr-axis-label').attr('x', m.l).attr('y', m.t - 2).text('↑ Returning users');
+    const tip = L.tip(el);
+    const sorted = [...rows].sort((a, b) => b.deals - a.deals);
+    svg.append('g').selectAll('circle').data(sorted).join('circle')
+      .attr('cx', (d) => x(d.spend)).attr('cy', (d) => y(d.returning_users)).attr('r', (d) => r(d.deals))
+      .style('fill', (d) => L.platColor[d.platform]).style('fill-opacity', 0.72).style('stroke', 'var(--lr-paper)').style('stroke-width', 1.2)
+      .on('pointermove', (ev, d) => {
+        L.tipRows(tip, [[d.campaign, null], [d.platform, null, true], ['Spend', L.inr(d.spend)], ['Returning users', L.n0(d.returning_users)], ['Zoho deals', L.n0(d.deals)], ['Returning revenue', L.inr(d.revenue)], ['ROAS', L.x(d.roas)]]);
+        tip.hidden = false; const box = el.getBoundingClientRect(); L.place(el, tip, ev.clientX - box.left, ev.clientY - box.top);
+      }).on('pointerleave', () => { tip.hidden = true; });
+    const best = rows.reduce((a, b) => ((b.roas || 0) > (a.roas || 0) ? b : a), rows[0]);
+    if (best && best.roas > 0) {
+      const bx = x(best.spend), by = y(best.returning_users) - r(best.deals) - 6;
+      const anchor = bx > W * 0.6 ? 'end' : 'start';
+      svg.append('text').attr('x', bx).attr('y', by).attr('text-anchor', anchor).style('fill', 'var(--lr-ink)').style('font', '600 11.5px var(--lr-sans)')
+        .text((best.campaign.length > 28 ? best.campaign.slice(0, 27) + '…' : best.campaign) + ' · ' + L.x(best.roas) + ' ROAS');
+    }
+  });
+
+  dash.draw('camptable', (el) => {
+    const c = dash.data('campaigns');
+    el.replaceChildren();
+    if (c.status !== 'ok') { const tr = document.createElement('tr'); const td = mk('td', 'lr-l', c.status === 'error' ? 'Campaign rows could not load.' : '—'); td.colSpan = 13; tr.appendChild(td); el.appendChild(tr); return; }
+    const plat = dash.params().plat || 'all';
+    const rows = L.sortRows(c.data.filter((r) => plat === 'all' || r.platform === plat), L.sort.camp);
+    const max = d3.max(c.data, (r) => r.returning_users) || 1;
+    rows.forEach((r) => {
+      const tr = document.createElement('tr');
+      const name = mk('td', 'lr-name', r.campaign); name.title = r.campaign; tr.appendChild(name);
+      const pt = mk('td', 'lr-l'); pt.appendChild(mk('span', 'lr-tag', r.platform)); tr.appendChild(pt);
+      const u = mk('td'); const cb = mk('span', 'lr-cellbar'); const bar = mk('i'); bar.style.width = Math.max(2, r.returning_users / max * 60) + 'px'; cb.append(L.n0(r.returning_users), bar); u.appendChild(cb); tr.appendChild(u);
+      tr.appendChild(mk('td', r.users_change_pct == null ? 'lr-zero' : r.users_change_pct >= 0 ? 'lr-pos' : 'lr-neg', L.signed(r.users_change_pct)));
+      tr.appendChild(mk('td', null, L.n0(r.sessions)));
+      tr.appendChild(mk('td', null, L.n0(r.add_to_cart)));
+      tr.appendChild(mk('td', null, L.n0(r.begin_checkout)));
+      tr.appendChild(mk('td', null, L.n0(r.deals)));
+      tr.appendChild(mk('td', null, L.n0(r.purchases)));
+      tr.appendChild(mk('td', null, L.inr(r.revenue)));
+      tr.appendChild(mk('td', null, r.spend == null ? '—' : L.inr(r.spend)));
+      tr.appendChild(mk('td', null, r.ctr_pct == null ? '—' : L.pct(r.ctr_pct, 2)));
+      tr.appendChild(mk('td', r.roas >= 1 ? 'lr-pos' : r.roas === 0 ? 'lr-neg' : null, r.roas == null ? '—' : L.x(r.roas)));
+      el.appendChild(tr);
+    });
+  });
+})();
+</script>
+
+<script>
+/* Traffic sources and landing pages */
+(function () {
+  const L = window.LR;
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const msgRow = (el, text, cols) => { const tr = document.createElement('tr'); const td = mk('td', 'lr-l', text); td.colSpan = cols; tr.appendChild(td); el.appendChild(tr); };
+
+  dash.draw('srcbars', (el) => {
+    const s = dash.data('sources'), x = dash.data('srcx');
+    if (s.status !== 'ok' || x.status !== 'ok') { el.textContent = s.status === 'error' || x.status === 'error' ? 'Source rows could not load.' : '—'; return; }
+    const X = {}; x.data.forEach((r) => { X[r.source_medium] = r; });
+    const top = [...s.data].sort((a, b) => b.returning_users - a.returning_users).slice(0, 12);
+    const maxU = d3.max(top, (r) => r.returning_users) || 1, maxA = d3.max(top, (r) => (X[r.source_medium] || {}).atc_per_1k_sessions || 0) || 1;
+    el.replaceChildren();
+    const head = mk('div', 'lr-sbrow lr-sbhead'); head.append(mk('span', null, 'Top 12 by returning users'), mk('span', null, 'Returning users'), mk('span', null, 'Add to cart per 1,000 sessions'));
+    el.appendChild(head);
+    top.forEach((r) => {
+      const w = 'source_medium=' + encodeURIComponent(r.source_medium);
+      const row = mk('div', 'lr-sbrow');
+      const nm = mk('span', 'lr-sbname', r.source_medium); nm.title = r.source_medium;
+      const ub = mk('div', 'lr-sbbar'); const ui = mk('i'); ui.style.width = (r.returning_users / maxU * 78) + '%';
+      const uv = mk('span', null, L.n0(r.returning_users)); uv.dataset.source = 'sources'; uv.dataset.field = 'returning_users'; uv.dataset.where = w;
+      ub.append(ui, uv);
+      const a = (X[r.source_medium] || {}).atc_per_1k_sessions;
+      const ab = mk('div', 'lr-sbbar is-atc'); const ai = mk('i'); ai.style.width = ((a || 0) / maxA * 70) + '%';
+      const av = mk('span', null, a == null ? '—' : L.n1(a)); av.dataset.source = 'srcx'; av.dataset.field = 'atc_per_1k_sessions'; av.dataset.where = w;
+      ab.append(ai, av);
+      row.append(nm, ub, ab); el.appendChild(row);
+    });
+  });
+
+  dash.draw('srctable', (el) => {
+    const s = dash.data('sources'), x = dash.data('srcx');
+    el.replaceChildren();
+    if (s.status !== 'ok') { msgRow(el, s.status === 'error' ? 'Source rows could not load.' : '—', 12); return; }
+    const X = {}; if (x.status === 'ok') x.data.forEach((r) => { X[r.source_medium] = r; });
+    const grp = dash.params().grp || 'all';
+    const merged = s.data.filter((r) => grp === 'all' || r.channel_group === grp).map((r) => Object.assign({}, r, X[r.source_medium] ? { atc_per_1k_sessions: X[r.source_medium].atc_per_1k_sessions, revenue_per_user: X[r.source_medium].revenue_per_user } : {}));
+    const rows = L.sortRows(merged, L.sort.src);
+    const max = d3.max(s.data, (r) => r.returning_users) || 1;
+    if (!rows.length) { msgRow(el, 'No sources in this group.', 12); return; }
+    rows.forEach((r) => {
+      const tr = document.createElement('tr');
+      tr.appendChild(mk('td', null, r.source_medium));
+      const g = mk('td', 'lr-l'); g.appendChild(mk('span', 'lr-tag', r.channel_group)); tr.appendChild(g);
+      const u = mk('td'); const cb = mk('span', 'lr-cellbar'); const bar = mk('i'); bar.style.width = Math.max(2, r.returning_users / max * 60) + 'px'; cb.append(L.n0(r.returning_users), bar); u.appendChild(cb); tr.appendChild(u);
+      tr.appendChild(mk('td', r.change_pct >= 0 ? 'lr-pos' : 'lr-neg', L.signed(r.change_pct)));
+      tr.appendChild(mk('td', null, L.n0(r.sessions)));
+      tr.appendChild(mk('td', null, L.pct(r.engagement_rate_pct)));
+      tr.appendChild(mk('td', null, L.n0(r.product_views)));
+      tr.appendChild(mk('td', null, L.n0(r.add_to_cart)));
+      tr.appendChild(mk('td', null, L.n1(r.atc_per_1k_sessions)));
+      tr.appendChild(mk('td', null, L.n0(r.purchases)));
+      tr.appendChild(mk('td', null, L.inr(r.revenue)));
+      tr.appendChild(mk('td', r.revenue_per_user > 0 ? 'lr-pos' : 'lr-zero', r.revenue_per_user == null ? '—' : '₹' + Number(r.revenue_per_user).toFixed(2)));
+      el.appendChild(tr);
+    });
+  });
+
+  dash.draw('landtable', (el) => {
+    const s = dash.data('landing'), x = dash.data('landx');
+    el.replaceChildren();
+    if (s.status !== 'ok') { msgRow(el, s.status === 'error' ? 'Landing pages could not load.' : '—', 9); return; }
+    const X = {}; if (x.status === 'ok') x.data.forEach((r) => { X[r.landing_page] = r; });
+    const merged = s.data.map((r) => Object.assign({}, r, { atc_per_1k_sessions: X[r.landing_page] ? X[r.landing_page].atc_per_1k_sessions : null }));
+    const rows = L.sortRows(merged, L.sort.land);
+    const max = d3.max(s.data, (r) => r.returning_users) || 1;
+    rows.forEach((r) => {
+      const tr = document.createElement('tr');
+      const n = mk('td', 'lr-name', r.landing_page); n.title = r.landing_page; tr.appendChild(n);
+      const t = mk('td', 'lr-l'); t.appendChild(mk('span', 'lr-tag', r.page_type)); tr.appendChild(t);
+      const u = mk('td'); const cb = mk('span', 'lr-cellbar'); const bar = mk('i'); bar.style.width = Math.max(2, r.returning_users / max * 60) + 'px'; cb.append(L.n0(r.returning_users), bar); u.appendChild(cb); tr.appendChild(u);
+      tr.appendChild(mk('td', null, L.n0(r.sessions)));
+      tr.appendChild(mk('td', r.engagement_rate_pct < 60 ? 'lr-neg' : null, L.pct(r.engagement_rate_pct)));
+      tr.appendChild(mk('td', null, L.n0(r.add_to_cart)));
+      tr.appendChild(mk('td', null, L.n1(r.atc_per_1k_sessions)));
+      tr.appendChild(mk('td', null, L.n0(r.purchases)));
+      tr.appendChild(mk('td', null, L.inr(r.revenue)));
+      el.appendChild(tr);
+    });
+  });
+})();
+</script>
+
+<script>
+/* KPI cards: per-day basis, all users, and the source / medium filter */
+dash.calc('kpis', {
+  inputs: ['period', 'window', 'daily', 'totals', 'sources'],
+  title: 'KPI cards',
+  description: 'All sources: totals for the picked days with unique returning users, compared with the days before, plus the same count for all users and the returning share. One source / medium picked: that source for the picked days.',
+  fn: (period, win, daily, totals, sources) => {
+    const p = dash.params();
+    const w = win && win[0];
+    if (!w || !period.length) return [];
+    const n = w.days;
+    const P = {}; period.forEach((r) => { P[r.metric] = r; });
+    const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+    const chg = (c, q) => (c != null && q ? Math.round((c / q - 1) * 1000) / 10 : null);
+    const pd = (k, v) => (v == null ? null : (k === 'revenue' ? Math.round(v / n) : r1(v / n)));
+    const counts = ['sessions', 'product_views', 'add_to_cart', 'begin_checkout', 'purchases', 'revenue'];
+    const out = [];
+    const s = p.src ? sources.find((x) => x.source_medium === p.src) : null;
+    if (s) {
+      const cp = s.change_pct == null ? null : Number(s.change_pct);
+      out.push({ metric: 'returning_users', current: Number(s.returning_users), previous: cp == null ? null : Math.round(s.returning_users / (1 + cp / 100)), change_pct: cp, total: Number(s.returning_users), per_day: null, basis: 'source' });
+      counts.forEach((k) => out.push({ metric: k, current: Number(s[k]), previous: null, change_pct: null, total: Number(s[k]), per_day: pd(k, Number(s[k])), basis: 'source' }));
+      out.push({ metric: 'aov', current: s.purchases ? Math.round(s.revenue / s.purchases) : null, previous: null, change_pct: null, basis: 'source' });
+      return out;
+    }
+    const ru = P.returning_users;
+    out.push({ metric: 'returning_users', current: ru.current, previous: ru.previous, change_pct: ru.change_pct, total: null, per_day: r1(ru.current / n), basis: 'total' });
+    counts.forEach((k) => {
+      const r = P[k];
+      out.push({ metric: k, current: r.current, previous: r.previous, change_pct: r.change_pct, total: r.current, per_day: pd(k, r.current), basis: 'total' });
+    });
+    out.push({ metric: 'aov', current: P.aov.current, previous: P.aov.previous, change_pct: P.aov.change_pct, basis: 'total' });
+    const T = {}; totals.forEach((r) => { T[r.metric] = r; });
+    const cmpOn = w.prev_kind === 'window';
+    const share = (a, b) => (a == null || !b ? null : Math.round(a / b * 1000) / 10);
+    [['users', 'returning_users']].concat(counts.map((k) => [k, k])).forEach(([k, rk]) => {
+      const all = T['all_' + k], ret = T[rk];
+      if (!all || !ret) return;
+      const ac = all.current, ap = cmpOn ? all.previous : null;
+      const sc = share(ret.current, ac), sp = cmpOn ? share(ret.previous, all.previous) : null;
+      out.push({ metric: 'all_' + k, current: ac, previous: ap, change_pct: chg(ac, ap), basis: 'total' });
+      out.push({ metric: k === 'users' ? 'returning_share' : 'share_' + k, current: sc, previous: sp, change_pct: chg(sc, sp), basis: 'total' });
+    });
+    return out;
+  }
+});
+
+dash.calc('campx', {
+  inputs: ['campaigns'],
+  title: 'Campaign CPC and spend per deal',
+  description: 'Spend divided by clicks, and spend divided by Zoho deals, for each campaign with spend in the picked days.',
+  fn: (campaigns) => campaigns.map((c) => ({
+    campaign: c.campaign,
+    cpc: c.spend && c.clicks ? Math.round(c.spend / c.clicks * 100) / 100 : null,
+    cost_per_deal: c.spend && c.deals ? Math.round(c.spend / c.deals) : null
+  }))
+});
+
+(function () {
+  const L = window.LR;
+  L.fmtK = (m, v, basis) => {
+    if (v == null || isNaN(v)) return '—';
+    if (m === 'revenue' || m === 'aov') return L.inr(v);
+    if (m === 'returning_share' || m.indexOf('share_') === 0) return L.pct(v);
+    if (m === 'all_revenue') return L.inr(v);
+    if (m.indexOf('all_') === 0) return L.n0(v);
+    if (basis === 'per day') return Number.isInteger(Number(v)) ? L.n0(v) : L.n1(v);
+    return L.n0(v);
+  };
+  dash.draw('kvsub', (el) => {
+    const d = dash.data('kpis'), w = dash.data('window'), m = el.dataset.metric;
+    const r = d.status === 'ok' ? d.data.find((x) => x.metric === m) : null;
+    if (!r) { el.textContent = '—'; return; }
+    const n = w.status === 'ok' && w.data[0] ? w.data[0].days : 30;
+    const src = dash.params().src;
+    const dd = n + (n === 1 ? ' day' : ' days');
+    const b = (field, txt) => { const e = document.createElement('b'); e.dataset.source = 'kpis'; e.dataset.field = field; e.dataset.where = 'metric=' + m; e.textContent = txt; return e; };
+    if (r.basis === 'source') {
+      if (m === 'aov') { el.textContent = 'Revenue ÷ purchases for ' + src; return; }
+      if (r.per_day != null) el.replaceChildren(dd + ' total · ≈ ', b('per_day', L.fmtK(m, r.per_day, 'per day')), ' per day');
+      else el.textContent = dd + ' users from ' + src;
+      return;
+    }
+    if (m === 'aov') { el.textContent = 'Revenue ÷ purchases'; return; }
+    if (m === 'returning_users') {
+      if (r.basis === 'total') el.replaceChildren('Unique in ' + dd + ' · ≈ ', b('per_day', L.n1(r.per_day)), ' a day');
+      else el.textContent = 'Average per day over ' + n + (n === 1 ? ' day' : ' days');
+      return;
+    }
+    if (r.basis === 'total') el.replaceChildren(dd + ' total · ≈ ', b('per_day', L.fmtK(m, r.per_day, 'per day')), ' per day');
+    else el.replaceChildren('Per day · ', b('total', L.fmtK(m, r.total, 'total')), ' in ' + n + (n === 1 ? ' day' : ' days'));
+  });
+  dash.draw('srcsel', (sel) => {
+    const s = dash.data('sources');
+    const rows = s.status === 'ok' ? [...s.data].sort((a, b) => b.returning_users - a.returning_users) : [];
+    sel.replaceChildren(new Option('All sources', ''), ...rows.map((r) => new Option(r.source_medium + '  ·  ' + L.n0(r.returning_users) + ' users', r.source_medium)));
+    sel.value = dash.params().src || '';
+    sel.onchange = () => dash.setParams({ src: sel.value || '' });
+  });
+  dash.draw('kpinote', (el) => {
+    const w = dash.data('window'); const W = w.status === 'ok' ? w.data[0] : null;
+    if (!W) { el.textContent = '—'; return; }
+    const src = dash.params().src;
+    const range = L.dShort(L.parse(W.from)) + ' – ' + L.dShort(L.parse(W.to));
+    if (src) el.textContent = src + ', ' + range + '. Only returning users have a comparison for a single source.';
+    else if (W.full) el.textContent = 'All sources, ' + range + ' (' + W.days + (W.days === 1 ? ' day' : ' days') + '). Big numbers are totals, with unique returning users across the range; the line under each gives the per-day average, and the box shows the same number for all users.';
+    else el.textContent = 'All sources, ' + range + '. Big numbers are per-day averages over ' + W.days + (W.days === 1 ? ' day' : ' days') + ', so they compare fairly with the days before; the line under each gives the total.';
+  });
+
+  L.open = L.open || {};
+  L.l7 = L.l7 || {};
+  const cpcOf = (r) => (r && r.spend && r.clicks ? Math.round(r.spend / r.clicks * 100) / 100 : null);
+  const cpdOf = (r) => (r && r.spend && r.deals ? Math.round(r.spend / r.deals) : null);
+  const dCls = (v) => (v == null ? 'lr-zero' : v >= 0 ? 'lr-pos' : 'lr-neg');
+  const roasCls = (v) => (v == null ? null : v >= 1 ? 'lr-pos' : v === 0 ? 'lr-neg' : null);
+  L.PCOLS = [
+    ['spend', 'Spend', (r) => (r.spend == null ? '—' : L.inr(r.spend))],
+    ['clicks', 'Clicks', (r) => (r.clicks == null ? '—' : L.n0(r.clicks))],
+    ['cpc', 'CPC', (r) => { const v = r.cpc != null ? r.cpc : cpcOf(r); return v == null ? '—' : '₹' + Number(v).toFixed(2); }],
+    ['ctr_pct', 'CTR', (r) => (r.ctr_pct == null ? '—' : L.pct(r.ctr_pct, 2))],
+    ['returning_users', 'Ret. users', (r) => L.n0(r.returning_users)],
+    ['users_change_pct', 'Users Δ', (r) => L.signed(r.users_change_pct), (r) => dCls(r.users_change_pct)],
+    ['sessions', 'Sessions', (r) => L.n0(r.sessions)],
+    ['add_to_cart', 'ATC', (r) => L.n0(r.add_to_cart)],
+    ['begin_checkout', 'Checkout', (r) => L.n0(r.begin_checkout)],
+    ['deals', 'Deals', (r) => L.n0(r.deals)],
+    ['cost_per_deal', 'Spend / deal', (r) => { const v = r.cost_per_deal != null ? r.cost_per_deal : cpdOf(r); return v == null ? '—' : L.inr(v); }],
+    ['purchases', 'Purch.', (r) => L.n0(r.purchases)],
+    ['revenue', 'Revenue', (r) => L.inr(r.revenue)],
+    ['roas', 'ROAS', (r) => (r.roas == null ? '—' : L.x(r.roas)), (r) => roasCls(r.roas)],
+  ];
+  const l7win = () => { const w = dash.data('rwin'); return w.status === 'ok' && w.data[0] ? w.data[0] : null; };
+  const l7label = () => { const w = l7win(); return w ? L.dShort(L.parse(w.l7_from)) + ' – ' + L.dShort(L.parse(w.l7_to)) : ''; };
+  const anyL7 = () => L.PCOLS.some((c) => L.l7[c[0]]);
+  const allL7 = () => L.PCOLS.every((c) => L.l7[c[0]]);
+  const redrawPT = () => { dash.draw('plathead'); dash.draw('plattable'); dash.draw('l7bar'); };
+  dash.draw('l7bar', (el) => {
+    el.replaceChildren();
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'lr-csv' + (allL7() ? ' is-on' : '');
+    btn.textContent = allL7() ? 'Hide last 7 days' : 'Show last 7 days';
+    btn.setAttribute('aria-pressed', allL7() ? 'true' : 'false');
+    btn.onclick = () => { const on = !allL7(); L.PCOLS.forEach((c) => { L.l7[c[0]] = on; }); redrawPT(); };
+    const note = document.createElement('span');
+    const w = l7win();
+    note.textContent = w ? 'Last 7 days up to ' + L.dShort(L.parse(w.l7_to)) + ': ' + l7label() + '. Users Δ in those columns compares with the 7 days before.' : '';
+    el.append(btn, note);
+  });
+  dash.draw('plathead', (tr) => {
+    tr.replaceChildren();
+    const th = (text, cls) => { const e = document.createElement('th'); e.className = cls || 'lr-th'; if (text != null) e.textContent = text; tr.appendChild(e); return e; };
+    th('Platform / campaign', 'lr-l lr-th'); th('Campaigns');
+    L.PCOLS.forEach(([k, label]) => {
+      const e = th(null); const wrap = document.createElement('span'); wrap.className = 'lr-th-in';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'lr-l7btn' + (L.l7[k] ? ' is-on' : '');
+      b.textContent = L.l7[k] ? '−7D' : '7D'; b.title = (L.l7[k] ? 'Hide' : 'Show') + ' ' + label + ' for the last 7 days'; b.setAttribute('aria-pressed', L.l7[k] ? 'true' : 'false');
+      b.onclick = () => { L.l7[k] = !L.l7[k]; redrawPT(); };
+      wrap.append(label, b); e.appendChild(wrap);
+      if (L.l7[k]) { const h = th(null, 'lr-th lr-l7h'); h.append(label + ' · last 7 days'); const sm = document.createElement('small'); sm.textContent = l7label(); h.appendChild(sm); }
+    });
+  });
+  dash.draw('plattable', (el) => {
+    const p = dash.data('platforms'), x = dash.data('platx'), c = dash.data('campaigns');
+    const p7 = dash.data('platforms7'), c7 = dash.data('campaigns7');
+    el.replaceChildren();
+    const nL7 = L.PCOLS.filter((col) => L.l7[col[0]]).length;
+    const COLS = 2 + L.PCOLS.length + nL7;
+    const msg = (text) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = COLS; td.className = 'lr-l'; td.textContent = text; tr.appendChild(td); el.appendChild(tr); };
+    if (p.status !== 'ok') { msg(p.status === 'error' ? 'Platform rows could not load: ' + (p.message || '') : 'Loading…'); return; }
+    if (!p.data.length) { msg('No paid platform data for these days.'); return; }
+    const X = {}; if (x.status === 'ok') x.data.forEach((r) => { X[r.platform] = r; });
+    const P7 = {}; if (p7.status === 'ok') p7.data.forEach((r) => { P7[r.platform] = r; });
+    const C7 = {}; if (c7.status === 'ok') c7.data.forEach((r) => { C7[r.platform + '|' + r.campaign] = r; });
+    const td = (text, cls) => { const e = document.createElement('td'); if (cls) e.className = cls; e.textContent = text; return e; };
+    const metrics = (tr, r, r7) => {
+      L.PCOLS.forEach(([k, , fmt, clsFn]) => {
+        tr.appendChild(td(fmt(r), clsFn ? clsFn(r) : null));
+        if (L.l7[k]) {
+          const v = r7 ? fmt(r7) : '—';
+          tr.appendChild(td(v, 'lr-l7' + (r7 && clsFn && clsFn(r7) ? ' ' + clsFn(r7) : '')));
+        }
+      });
+    };
+    const plats = [...p.data].sort((a, b) => (b.spend || 0) - (a.spend || 0));
+    plats.forEach((r) => {
+      const name = r.platform, open = !!L.open[name];
+      const tr = document.createElement('tr'); tr.className = 'lr-prow' + (open ? ' is-open' : '');
+      const first = document.createElement('td'); first.className = 'lr-l lr-pcell';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'lr-expand'; btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      const caret = document.createElement('span'); caret.className = 'lr-caret'; caret.textContent = '›';
+      const sw = document.createElement('i'); sw.className = 'lr-psw'; sw.style.background = L.platColor[name] || 'var(--lr-muted)';
+      btn.append(caret, sw, name);
+      btn.onclick = () => { L.open[name] = !L.open[name]; dash.draw('plattable'); };
+      first.appendChild(btn); tr.appendChild(first);
+      tr.appendChild(td(L.n0(r.campaigns)));
+      const ex = X[name] || {};
+      metrics(tr, Object.assign({}, r, { cost_per_deal: ex.cost_per_deal }), P7[name] || null);
+      el.appendChild(tr);
+      if (!open) return;
+      const list = c.status === 'ok' ? c.data.filter((k) => k.platform === name).sort((a, b) => (b.returning_users - a.returning_users) || ((b.spend || 0) - (a.spend || 0))) : [];
+      list.forEach((k) => {
+        const ctr = document.createElement('tr'); ctr.className = 'lr-crow';
+        const nm = document.createElement('td'); nm.className = 'lr-l lr-cname'; nm.textContent = k.campaign; nm.title = k.campaign;
+        ctr.append(nm, td(''));
+        metrics(ctr, k, C7[name + '|' + k.campaign] || null);
+        el.appendChild(ctr);
+      });
+    });
+    const t = X.Total;
+    if (t) {
+      const tr = document.createElement('tr'); tr.className = 'lr-trow';
+      tr.append(td('All four platforms', 'lr-l'), td(L.n0(t.campaigns)));
+      let t7 = null;
+      if (p7.status === 'ok' && p7.data.length) {
+        const sum = (k) => p7.data.reduce((a, b) => a + Number(b[k] || 0), 0);
+        t7 = { spend: sum('spend'), clicks: sum('clicks'), returning_users: sum('returning_users'), sessions: sum('sessions'), add_to_cart: sum('add_to_cart'), begin_checkout: sum('begin_checkout'), deals: sum('deals'), purchases: sum('purchases'), revenue: sum('revenue'), users_change_pct: null, ctr_pct: null };
+        t7.roas = t7.spend ? Math.round(t7.revenue / t7.spend * 100) / 100 : null;
+      }
+      metrics(tr, Object.assign({}, t, { users_change_pct: null, ctr_pct: null }), t7);
+      el.appendChild(tr);
+    }
+  });
+})();
+</script>
+
+<script>
+/* Day comparison and info popovers */
+dash.calc('ycmp', {
+  inputs: ['daily'],
+  title: 'One day against other days',
+  description: 'The picked day (yesterday by default) against a chosen day, the same weekday a week earlier, the average of the 7 days before, and the average of the picked date range. Share changes are in points; others in %.',
+  fn: (daily) => {
+    const p = dash.params();
+    const rows = [...daily].sort((a, b) => (a.date < b.date ? -1 : 1));
+    if (rows.length < 2) return [];
+    const dates = rows.map((r) => r.date), by = {};
+    rows.forEach((r) => { by[r.date] = r; });
+    const y = dates.includes(p.yday) ? p.yday : dates[dates.length - 1];
+    const yi = dates.indexOf(y);
+    const c = dates.includes(p.cday) && p.cday !== y ? p.cday : (yi > 0 ? dates[yi - 1] : dates[1]);
+    const lw = yi - 7 >= 0 ? dates[yi - 7] : null;
+    const pp = dash.params();
+    const inRange = rows.filter((r) => (!pp.from || r.date >= pp.from) && (!pp.to || r.date <= pp.to));
+    const rangeRows = inRange.length ? inRange : rows;
+    const prior = rows.slice(Math.max(0, yi - 7), yi);
+    const M = [['returning_users', 'Returning users'], ['sessions', 'Sessions'], ['product_views', 'Product views'], ['add_to_cart', 'Add to cart'], ['begin_checkout', 'Begin checkout'], ['purchases', 'Purchases'], ['revenue', 'Revenue'], ['returning_share_pct', 'Returning share']];
+    const avg = (set, k) => (set.length ? set.reduce((s, r) => s + Number(r[k]), 0) / set.length : null);
+    const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+    const delta = (a, b, k) => (a == null || b == null ? null : k === 'returning_share_pct' ? Math.round((a - b) * 10) / 10 : (b ? Math.round((a / b - 1) * 1000) / 10 : null));
+    return M.map(([k, label]) => {
+      const yv = Number(by[y][k]), cv = Number(by[c][k]), lv = lw ? Number(by[lw][k]) : null, a7 = r1(avg(prior, k)), aa = r1(avg(rangeRows, k));
+      return { metric: k, label, day: y, day_value: yv, cmp_day: c, cmp_value: cv, cmp_change: delta(yv, cv, k), lw_day: lw, lw_value: lv, lw_change: delta(yv, lv, k),
+        p7_from: prior.length ? prior[0].date : null, p7_to: prior.length ? prior[prior.length - 1].date : null, p7_days: prior.length, rng_from: rangeRows[0].date, rng_to: rangeRows[rangeRows.length - 1].date, rng_days: rangeRows.length,
+        avg7: a7, avg7_change: delta(yv, a7, k), avg_all: aa, all_change: delta(yv, aa, k), change_unit: k === 'returning_share_pct' ? 'pts' : '%' };
+    });
+  }
+});
+
+(function () {
+  const L = window.LR;
+  const lastDate = () => { const d = dash.data('daily'); return d.status === 'ok' && d.data.length ? d.data.map((r) => r.date).sort().pop() : null; };
+  const label = (iso) => L.dLong(L.parse(iso)) + (iso === lastDate() ? ' · yesterday' : '');
+  dash.draw('ydaysel', (sel) => {
+    const d = dash.data('daily');
+    const dates = d.status === 'ok' ? d.data.map((r) => r.date).sort().reverse() : [];
+    sel.replaceChildren(...dates.map((x) => new Option(label(x), x)));
+    const c = dash.data('ycmp');
+    sel.value = c.status === 'ok' && c.data[0] ? c.data[0].day : (dates[0] || '');
+    sel.onchange = () => dash.setParams({ yday: sel.value, cday: '' });
+  });
+  dash.draw('cdaysel', (sel) => {
+    const d = dash.data('daily'), c = dash.data('ycmp');
+    const y = c.status === 'ok' && c.data[0] ? c.data[0].day : null;
+    const dates = d.status === 'ok' ? d.data.map((r) => r.date).sort().reverse().filter((x) => x !== y) : [];
+    sel.replaceChildren(...dates.map((x) => new Option(label(x), x)));
+    sel.value = c.status === 'ok' && c.data[0] ? c.data[0].cmp_day : (dates[0] || '');
+    sel.onchange = () => dash.setParams({ cday: sel.value });
+  });
+  const fmtV = (k, v, avg) => {
+    if (v == null || isNaN(v)) return '—';
+    if (k === 'revenue') return L.inr(v);
+    if (k === 'returning_share_pct') return L.pct(v);
+    return avg ? L.n1(v) : L.n0(v);
+  };
+  const fmtD = (v, unit) => (v == null ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(1) + (unit === 'pts' ? ' pts' : '%'));
+  dash.draw('ycmphead', (tr) => {
+    const c = dash.data('ycmp');
+    tr.replaceChildren();
+    const th = (main, sub, left) => { const e = document.createElement('th'); if (left) e.className = 'lr-l'; e.append(main); if (sub) { const s = document.createElement('small'); s.textContent = sub; e.appendChild(s); } tr.appendChild(e); };
+    const r = c.status === 'ok' ? c.data[0] : null;
+    const ds = (x) => (x ? L.dShort(L.parse(x)) : '—');
+    th('Metric', null, true);
+    th('Day', r ? label(r.day) : '—');
+    th('Compared day', r ? label(r.cmp_day) : '—'); th('Change', 'day vs compared day');
+    th('Same day last week', r && r.lw_day ? label(r.lw_day) : 'no data'); th('Change', 'vs last week');
+    th('Avg of days before', r && r.p7_days ? ds(r.p7_from) + ' – ' + ds(r.p7_to) + ' (' + r.p7_days + ' days)' : 'no data'); th('Change', 'vs that average');
+    th('Range avg', r ? ds(r.rng_from) + ' – ' + ds(r.rng_to) + ' (' + r.rng_days + ' days)' : '—'); th('Change', 'vs range avg');
+  });
+  dash.draw('ycmp', (tb) => {
+    const c = dash.data('ycmp');
+    tb.replaceChildren();
+    if (c.status !== 'ok' || !c.data.length) { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 10; td.className = 'lr-l'; td.textContent = c.status === 'error' ? 'This comparison could not load.' : '—'; tr.appendChild(td); tb.appendChild(tr); return; }
+    c.data.forEach((r) => {
+      const tr = document.createElement('tr');
+      const td = (text, field, cls) => { const e = document.createElement('td'); if (cls) e.className = cls; e.textContent = text; if (field && text !== '—') { e.dataset.source = 'ycmp'; e.dataset.field = field; e.dataset.where = 'metric=' + r.metric; } return e; };
+      const dcls = (v) => (v == null ? 'lr-zero' : v > 0 ? 'lr-dpos' : v < 0 ? 'lr-dneg' : 'lr-zero');
+      tr.append(
+        td(r.label, null, 'lr-l lr-metric'),
+        td(fmtV(r.metric, r.day_value), 'day_value', 'lr-day'),
+        td(fmtV(r.metric, r.cmp_value), 'cmp_value'), td(fmtD(r.cmp_change, r.change_unit), 'cmp_change', dcls(r.cmp_change)),
+        td(fmtV(r.metric, r.lw_value), 'lw_value'), td(fmtD(r.lw_change, r.change_unit), 'lw_change', dcls(r.lw_change)),
+        td(fmtV(r.metric, r.avg7, true), 'avg7'), td(fmtD(r.avg7_change, r.change_unit), 'avg7_change', dcls(r.avg7_change)),
+        td(fmtV(r.metric, r.avg_all, true), 'avg_all'), td(fmtD(r.all_change, r.change_unit), 'all_change', dcls(r.all_change))
+      );
+      tb.appendChild(tr);
+    });
+  });
+
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest ? ev.target.closest('.lr-ibtn') : null;
+    document.querySelectorAll('.lr-i.is-open').forEach((w) => { if (!btn || w !== btn.parentElement) w.classList.remove('is-open'); });
+    if (btn) { ev.preventDefault(); ev.stopPropagation(); btn.parentElement.classList.toggle('is-open'); }
+  }, true);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') document.querySelectorAll('.lr-i.is-open').forEach((w) => w.classList.remove('is-open')); });
+})();
+</script>
+
+<script>
+/* CSV downloads: built from the dashboard's own data (raw numbers, not the formatted text),
+   following what the table currently shows: channel chip and sort for sources, sort for
+   landing pages, picked days for the day comparison. */
+(function () {
+  const L = window.LR;
+  const ok = (name) => { const d = dash.data(name); return d.status === 'ok' ? d.data : []; };
+  const cell = (v) => {
+    if (v == null || (typeof v === 'number' && isNaN(v))) return '';
+    if (typeof v === 'number') return String(v);
+    let s = String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // keep Excel from running text as a formula
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const save = (name, head, rows) => {
+    const text = '﻿' + [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'returning-users_' + name + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const byKey = (rows, k) => { const o = {}; rows.forEach((r) => { o[r[k]] = r; }); return o; };
+
+  const build = {
+    platforms() {
+      const X = byKey(ok('platx'), 'platform'), CX = byKey(ok('campx'), 'campaign'), camps = ok('campaigns');
+      const w = L.rwin() || {};
+      const P7 = byKey(ok('platforms7'), 'platform'), C7 = {};
+      ok('campaigns7').forEach((r) => { C7[r.platform + '|' + r.campaign] = r; });
+      const l7 = ['Spend', 'Clicks', 'CPC (INR)', 'CTR %', 'Returning users', 'Users change %', 'Sessions', 'Add to cart', 'Checkout', 'Zoho deals', 'Spend per deal (INR)', 'Purchases', 'Revenue (INR)', 'ROAS'].map((h) => 'Last 7 days ' + h);
+      const head = ['Level', 'Platform', 'Campaign', 'Campaigns', 'Spend (INR)', 'Clicks', 'CPC (INR)', 'CTR %', 'Returning users', 'Users change % vs prev', 'Sessions', 'Add to cart', 'Checkout', 'Zoho deals', 'Spend per deal (INR)', 'Purchases', 'Revenue (INR)', 'ROAS'].concat(['Last 7 days from', 'Last 7 days to'], l7);
+      const c7 = (r) => (r ? [r.spend, r.clicks, r.spend && r.clicks ? Math.round(r.spend / r.clicks * 100) / 100 : null, r.ctr_pct, r.returning_users, r.users_change_pct, r.sessions, r.add_to_cart, r.begin_checkout, r.deals, r.spend && r.deals ? Math.round(r.spend / r.deals) : null, r.purchases, r.revenue, r.roas] : l7.map(() => null));
+      const line = (lvl, plat, camp, r, cpc, cpd, r7) => [lvl, plat, camp, lvl === 'Campaign' ? null : r.campaigns, r.spend, r.clicks, cpc, r.ctr_pct, r.returning_users, r.users_change_pct, r.sessions, r.add_to_cart, r.begin_checkout, r.deals, cpd, r.purchases, r.revenue, r.roas, w.l7_from, w.l7_to].concat(c7(r7));
+      const rows = [];
+      [...ok('platforms')].sort((a, b) => (b.spend || 0) - (a.spend || 0)).forEach((p) => {
+        rows.push(line('Platform', p.platform, '', p, p.cpc, (X[p.platform] || {}).cost_per_deal, P7[p.platform]));
+        camps.filter((c) => c.platform === p.platform).sort((a, b) => b.returning_users - a.returning_users)
+          .forEach((c) => { const cx = CX[c.campaign] || {}; rows.push(line('Campaign', p.platform, c.campaign, c, cx.cpc, cx.cost_per_deal, C7[p.platform + '|' + c.campaign])); });
+      });
+      const t = X.Total;
+      if (t) rows.push(line('Total', 'All four platforms', '', Object.assign({}, t, { users_change_pct: null, ctr_pct: null }), t.cpc, t.cost_per_deal, null));
+      return ['platform-performance_' + L.rangeSlug(), head, rows];
+    },
+    daycompare() {
+      const c = ok('ycmp');
+      const head = ['Metric', 'Day', 'Day value', 'Compared day', 'Compared day value', 'Change vs compared day', 'Same day last week', 'Last week value', 'Change vs last week', 'Days before (from)', 'Days before (to)', 'Avg of days before', 'Change vs that avg', 'Range avg from', 'Range avg to', 'Range avg', 'Change vs range avg', 'Change unit'];
+      const rows = c.map((r) => [r.label, r.day, r.day_value, r.cmp_day, r.cmp_value, r.cmp_change, r.lw_day, r.lw_value, r.lw_change, r.p7_from, r.p7_to, r.avg7, r.avg7_change, r.rng_from, r.rng_to, r.avg_all, r.all_change, r.change_unit === 'pts' ? 'points' : '%']);
+      const r0 = c[0] || {};
+      return ['day-compare_' + (r0.day || '') + '_vs_' + (r0.cmp_day || ''), head, rows];
+    },
+    sources() {
+      const X = byKey(ok('srcx'), 'source_medium'), grp = dash.params().grp || 'all';
+      const merged = ok('sources').filter((r) => grp === 'all' || r.channel_group === grp)
+        .map((r) => Object.assign({}, r, X[r.source_medium] ? { atc_per_1k_sessions: X[r.source_medium].atc_per_1k_sessions, revenue_per_user: X[r.source_medium].revenue_per_user } : {}));
+      const head = ['Source / medium', 'Group', 'Returning users', 'Change % vs prev', 'Sessions', 'Engagement rate %', 'Product views', 'Add to cart', 'ATC per 1k sessions', 'Purchases', 'Revenue (INR)', 'Revenue per user (INR)'];
+      const rows = L.sortRows(merged, L.sort.src).map((r) => [r.source_medium, r.channel_group, r.returning_users, r.change_pct, r.sessions, r.engagement_rate_pct, r.product_views, r.add_to_cart, r.atc_per_1k_sessions, r.purchases, r.revenue, r.revenue_per_user]);
+      return ['traffic-sources_' + (grp === 'all' ? 'All' : grp) + '_' + L.rangeSlug(), head, rows];
+    },
+    landing() {
+      const X = byKey(ok('landx'), 'landing_page');
+      const merged = ok('landing').map((r) => Object.assign({}, r, { atc_per_1k_sessions: X[r.landing_page] ? X[r.landing_page].atc_per_1k_sessions : null }));
+      const head = ['Landing page', 'Type', 'Returning users', 'Sessions', 'Engagement rate %', 'Add to cart', 'ATC per 1k sessions', 'Purchases', 'Revenue (INR)'];
+      const rows = L.sortRows(merged, L.sort.land).map((r) => [r.landing_page, r.page_type, r.returning_users, r.sessions, r.engagement_rate_pct, r.add_to_cart, r.atc_per_1k_sessions, r.purchases, r.revenue]);
+      return ['top-landing-pages_' + L.rangeSlug(), head, rows];
+    },
+  };
+
+  document.addEventListener('click', (ev) => {
+    const b = ev.target.closest ? ev.target.closest('[data-csv]') : null;
+    if (!b || !build[b.dataset.csv]) return;
+    dash.draw('__csv_fresh__'); // no such drawing: this only clears the calc cache so every number is current
+    const needs = { platforms: ['platforms', 'campaigns', 'platx', 'campx', 'platforms7', 'campaigns7'], daycompare: ['ycmp'], sources: ['sources', 'srcx'], landing: ['landing', 'landx'] }[b.dataset.csv];
+    const label = b.lastChild;
+    if (needs.some((k) => dash.data(k).status !== 'ok')) {
+      const was = label.textContent; label.textContent = 'Still loading, try again';
+      setTimeout(() => { label.textContent = was; }, 2000);
+      return;
+    }
+    const [name, head, rows] = build[b.dataset.csv]();
+    if (rows.length) save(name, head, rows);
+  });
+})();
+</script>
+
+
+
+</div>
+</body>
+</html>
