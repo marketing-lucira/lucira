@@ -1,0 +1,63 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Option 1</title><link rel="stylesheet" href="base.css">
+<style>
+.tabs { background:#fff; border-bottom:1px solid var(--line); padding:0 28px; display:flex; gap:4px; }
+.tabs span { padding:14px 16px; font-weight:500; color:var(--muted); border-bottom:3px solid transparent; }
+.tabs span.on { color:var(--accent); border-color:var(--accent); font-weight:600; }
+.tabs .cnt { background:var(--bad-bg); color:var(--bad); border-radius:999px; font-size:11px; padding:1px 7px; margin-left:4px; }
+.wrap { padding:20px 28px; display:grid; gap:16px; max-width:1360px; }
+.filters { display:flex; gap:10px; align-items:center; }
+.sel { border:1px solid var(--line); background:#fff; border-radius:10px; padding:8px 14px; }
+.todo { background:#FFF8EC; border:1px solid #EBCF9C; border-radius:16px; padding:16px 20px; }
+.todo h3 { margin:0 0 10px; color:#7A4E0E; }
+.todo .row { display:grid; grid-template-columns: 26px 1fr 140px 120px; align-items:center; padding:8px 0; border-top:1px dashed #EBCF9C; }
+.todo .row:first-of-type { border-top:0; }
+.lnk { color:var(--brown); font-weight:600; text-decoration:underline; text-align:right; }
+.kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+.spark { height:30px; margin-top:6px; }
+.grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:14px; }
+.panel { position:fixed; top:0; right:0; width:420px; height:100%; background:#fff; box-shadow:-12px 0 32px rgba(60,25,25,.18); padding:22px; display:grid; align-content:start; gap:14px; }
+.panel h2 { margin:0; font-size:18px; display:flex; justify-content:space-between; }
+.tl { border-left:2px solid var(--line); margin-left:6px; padding-left:16px; display:grid; gap:12px; }
+.tl div { position:relative; } .tl div::before { content:""; position:absolute; left:-23px; top:5px; width:12px; height:12px; border-radius:50%; background:#fff; border:2px solid var(--muted); }
+.tl div.done::before { background:var(--good); border-color:var(--good); }
+.dim { position:fixed; inset:0 420px 0 0; background:rgba(52,39,42,.25); }
+</style></head><body>
+<div class="hero"><div class="brand"><div class="logo">Lucira<small>JEWELRY</small></div><div><h1>DGRP · Lock &amp; Key</h1><p>Gold-rate lock plans</p></div></div><div style="display:flex;gap:14px;align-items:center;font-size:13px">Last sync 17 Dec, 11:27 IST <span class="btn">Refresh</span></div></div>
+<div class="tabs"><span class="on">Overview</span><span>EMIs &amp; Overdue</span><span>Checkout</span><span>Products</span><span>Exits</span><span>Ops <span class="cnt">1</span></span><span>All plans</span></div>
+<div class="wrap">
+  <div class="filters"><span class="sel">📅 This month ▾</span><span class="sel">Plan type: All ▾</span><span class="sel">Status: All ▾</span><span class="sel" style="min-width:280px;color:var(--muted)">🔍 Plan, order, customer, SKU</span></div>
+  <div class="todo"><h3>⚠ Aaj ka kaam</h3>
+    <div class="row"><span>🔴</span><span><b>0</b> EMI overdue</span><span>₹0</span><span class="lnk">List dekho →</span></div>
+    <div class="row"><span>🟠</span><span><b>0</b> EMI agle 7 din mein due</span><span>₹0</span><span class="lnk">List dekho →</span></div>
+    <div class="row"><span>🟡</span><span><b>35</b> advance checkout adhoore chhode (follow-up lead)</span><span>₹1,28,094</span><span class="lnk">List dekho →</span></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="kl">Plans enrolled</div><div class="kv">3</div><div class="kf"><span class="up">▲ 50%</span> vs Nov · Booking ₹1.47 L</div><svg class="spark" viewBox="0 0 200 30"><polyline fill="none" stroke="#9E2A38" stroke-width="2" points="0,26 30,24 60,25 90,18 120,20 150,10 180,14 200,6"/></svg></div>
+    <div class="kpi good"><div class="kl">Collected</div><div class="kv">₹14,695</div><div class="kf"><span class="up">▲ 20%</span> vs Nov · Net ₹3,554</div><svg class="spark" viewBox="0 0 200 30"><polyline fill="none" stroke="#2E7D55" stroke-width="2" points="0,24 30,22 60,26 90,16 120,18 150,12 180,8 200,10"/></svg></div>
+    <div class="kpi gold"><div class="kl">Still to collect</div><div class="kv">₹31,987</div><div class="kf"><span class="down">▼ 5%</span> vs Nov · 1 active plan</div><svg class="spark" viewBox="0 0 200 30"><polyline fill="none" stroke="#C08A3E" stroke-width="2" points="0,8 30,10 60,9 90,14 120,12 150,16 180,15 200,18"/></svg></div>
+    <div class="kpi bad"><div class="kl">Cancelled</div><div class="kv" style="color:var(--accent)">2</div><div class="kf"><span class="down">▲ 2</span> vs Nov · ₹11,141 refunded</div><svg class="spark" viewBox="0 0 200 30"><polyline fill="none" stroke="#B3261E" stroke-width="2" points="0,28 60,28 120,28 150,20 180,14 200,14"/></svg></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3>Plans enrolled per day</h3><svg viewBox="0 0 560 170" width="100%"><g stroke="#EFE4DF"><line x1="30" x2="560" y1="20" y2="20"/><line x1="30" x2="560" y1="70" y2="70"/><line x1="30" x2="560" y1="120" y2="120"/></g><rect x="200" y="45" width="26" height="100" rx="4" fill="#9E2A38"/><rect x="380" y="95" width="26" height="50" rx="4" fill="#9E2A38"/><g font-size="11" fill="#7B6B6D"><text x="198" y="162">15 Dec</text><text x="378" y="162">16 Dec</text></g></svg></div>
+    <div class="card"><h3>Money received per day (₹)</h3><svg viewBox="0 0 560 170" width="100%"><g stroke="#EFE4DF"><line x1="30" x2="560" y1="20" y2="20"/><line x1="30" x2="560" y1="70" y2="70"/><line x1="30" x2="560" y1="120" y2="120"/></g><rect x="200" y="30" width="26" height="115" rx="4" fill="#9E2A38"/><rect x="380" y="108" width="26" height="37" rx="4" fill="#9E2A38"/><g font-size="11" fill="#7B6B6D"><text x="198" y="162">15 Dec</text><text x="378" y="162">16 Dec</text></g></svg></div>
+  </div>
+</div>
+<div class="dim"></div>
+<div class="panel">
+  <h2><span class="mono" style="font-size:16px">DGRP-MXPO4RNK-421</span><span style="color:var(--muted)">✕</span></h2>
+  <div><b>Customer C</b> · 97xxxxx246 · Mumbai<br><span class="note">Iconic Shiva Diamond Men's Bracelet · 18K · 2.24 g · Website</span></div>
+  <div style="display:flex;gap:8px"><span class="pill p-blue">Active</span><span class="pill p-good">On time</span></div>
+  <div class="card" style="padding:12px"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;font-size:12px"><div>Price<br><b style="font-size:16px">₹35,541</b></div><div>Paid<br><b style="font-size:16px">₹3,554</b></div><div>Pending<br><b style="font-size:16px">₹31,987</b></div></div></div>
+  <b>Timeline</b>
+  <div class="tl">
+    <div class="done">15 Dec · EMI payment window opened, abandoned <span class="note">₹9,035</span></div>
+    <div class="done">16 Dec · Advance paid <b>₹3,554</b> <span class="mono">pay_UCb0…</span></div>
+    <div>16 Jan · EMI 1 <b>₹5,331</b> <span class="pill p-warn">Due</span></div>
+    <div>16 Feb · EMI 2 <b>₹5,331</b></div>
+    <div>16 Mar · EMI 3 <b>₹5,331</b></div>
+    <div class="note">… EMI 4–6 till 16 Jun 2027</div>
+  </div>
+  <div class="note">Locked rate ₹9,783/g · Free gift: allocated</div>
+</div>
+<span class="tag">Option 1 · Mera suggestion · Tabs + Aaj ka kaam + Comparison + Side panel</span>
+</body></html>

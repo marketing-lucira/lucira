@@ -1,0 +1,67 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Option 3</title><link rel="stylesheet" href="base.css">
+<style>
+:root { --bg:#FAF5EC; --line:#EADFCB; --accent:#7D1F2C; --goldd:#A87A2A; }
+body { display:grid; grid-template-columns:240px 1fr; min-height:100vh; background:var(--bg); }
+.side { background:#3A1E22; color:#EADCCB; padding:22px 16px; display:grid; align-content:start; gap:4px; }
+.side .lg { font:26px Didot, Georgia, serif; color:#E2B867; padding:0 10px; } .side .lg small { display:block; font:11px 'Jost'; letter-spacing:.3em; color:#C9B59A; margin:4px 0 22px; }
+.side a { display:flex; justify-content:space-between; padding:10px 12px; border-radius:10px; color:#EADCCB; text-decoration:none; font-weight:500; }
+.side a.on { background:#E2B867; color:#3A1E22; font-weight:600; }
+.side .b { background:#B3261E; color:#fff; border-radius:999px; font-size:11px; padding:1px 8px; }
+.side hr { border:0; border-top:1px solid #5A3A3E; margin:14px 0; width:100%; }
+.main { padding:22px 30px; display:grid; gap:16px; align-content:start; }
+.bar { display:flex; justify-content:space-between; align-items:center; } .bar h2 { margin:0; font-size:26px; font-weight:500; }
+.sel { border:1px solid var(--line); background:#fff; border-radius:10px; padding:8px 14px; margin-left:8px; }
+.kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+.kp { background:#fff; border:1px solid var(--line); border-top:4px solid #E2B867; border-radius:14px; padding:16px 18px; }
+.kp.r { border-top-color:var(--accent); } .kp.g { border-top-color:#2E7D55; }
+.g2 { display:grid; grid-template-columns:1.1fr 1fr; gap:14px; }
+.card { border-color:var(--line); }
+.cal { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; font-size:12px; }
+.cal div { background:#FBF7EF; border:1px solid var(--line); border-radius:8px; min-height:54px; padding:5px 6px; color:var(--muted); }
+.cal div.h { background:none; border:0; min-height:0; text-align:center; font-weight:600; }
+.cal div.due { background:#FFF1D6; border-color:#E2B867; color:var(--ink); }
+.cal div.due b { display:block; color:var(--goldd); }
+.cal div.today { outline:2px solid var(--accent); }
+.tag { background:#3A1E22; }
+</style></head><body>
+<aside class="side">
+  <div class="lg">Lucira<small>LOCK &amp; KEY</small></div>
+  <a class="on">▸ Overview</a><a>EMIs</a><a>Overdue <span class="b" style="background:#2E7D55">0</span></a><a>Checkout funnel</a><a>Products &amp; gold</a><a>Cancellations</a><a>Ops checks <span class="b">1</span></a><a>All plans</a>
+  <hr><a>📄 Document</a><a>⚙ Settings</a>
+  <div style="margin-top:30px;font-size:12px;color:#C9B59A;padding:0 12px">Last sync 11:27 IST</div>
+</aside>
+<main class="main">
+  <div class="bar"><h2>Overview</h2><div><span class="sel">📅 This month ▾</span><span class="sel">All types ▾</span><span class="sel" style="color:var(--muted)">🔍 Search</span></div></div>
+  <div class="kpis">
+    <div class="kp"><div class="kl">Plans</div><div class="kv">3</div><div class="kf">Booking ₹1.47 L</div></div>
+    <div class="kp g"><div class="kl">Collected</div><div class="kv">₹14,695</div><div class="kf">Net ₹3,554</div></div>
+    <div class="kp"><div class="kl">Still to collect</div><div class="kv">₹31,987</div><div class="kf">1 active plan</div></div>
+    <div class="kp r"><div class="kl">Cancelled</div><div class="kv" style="color:var(--accent)">2</div><div class="kf">₹11,141 refunded</div></div>
+  </div>
+  <div class="g2">
+    <div class="card"><h3>Checkout funnel</h3>
+      <svg viewBox="0 0 520 230" width="100%">
+        <polygon points="20,10 500,10 440,70 80,70" fill="#7D1F2C"/><text x="260" y="46" fill="#fff" font-size="15" text-anchor="middle" font-weight="600">36 checkouts opened · ₹1,31,648</text>
+        <polygon points="80,80 440,80 330,140 190,140" fill="#A87A2A"/><text x="260" y="116" fill="#fff" font-size="14" text-anchor="middle" font-weight="600">1 advance paid · 3%</text>
+        <polygon points="190,150 330,150 300,210 220,210" fill="#E2B867"/><text x="260" y="186" fill="#3A1E22" font-size="13" text-anchor="middle" font-weight="600">1 plan</text>
+      </svg>
+      <div class="note">+ 2 plans from Sales Dashboard (offline UPI)</div>
+    </div>
+    <div class="card"><h3>EMI calendar · January 2027</h3>
+      <div class="cal">
+        <div class="h">Mon</div><div class="h">Tue</div><div class="h">Wed</div><div class="h">Thu</div><div class="h">Fri</div><div class="h">Sat</div><div class="h">Sun</div>
+        <div></div><div></div><div></div><div></div><div>1</div><div>2</div><div>3</div>
+        <div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div>10</div>
+        <div>11</div><div>12</div><div>13</div><div>14</div><div>15</div><div class="due">16<b>1 · ₹5,331</b></div><div>17</div>
+        <div>18</div><div>19</div><div>20</div><div>21</div><div>22</div><div>23</div><div>24</div>
+        <div>25</div><div>26</div><div>27</div><div>28</div><div>29</div><div>30</div><div>31</div>
+      </div>
+    </div>
+  </div>
+  <div class="card"><h3>Recent plans</h3><table><tr><th>Plan</th><th>Customer</th><th>Product</th><th class="r">Price</th><th class="r">Paid</th><th>Status</th></tr>
+    <tr><td class="mono">DGRP-MXPO4RNK-421</td><td>Customer C</td><td>Iconic Shiva Diamond Men's Bracelet</td><td class="r">₹35,541</td><td class="r">₹3,554</td><td><span class="pill p-blue">Active</span></td></tr>
+    <tr><td class="mono">DGRP-MXOP4W9V-241</td><td>Customer A</td><td>Marquise Cut Engagement Ring</td><td class="r">₹60,235</td><td class="r">₹6,024</td><td><span class="pill p-grey">Cancelled</span></td></tr>
+    <tr><td class="mono">DGRP-MXOOEQF0-220</td><td>Customer A</td><td>Cushion-Cut Halo Solitaire Ring</td><td class="r">₹51,167</td><td class="r">₹5,117</td><td><span class="pill p-grey">Cancelled</span></td></tr></table></div>
+</main>
+<span class="tag">Option 3 · Left sidebar + Gold theme + Funnel shape + EMI calendar</span>
+</body></html>
