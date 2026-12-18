@@ -1,0 +1,1598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- GA4: dashboard usage tracking -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GYECB8NL2P"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}if(window.top===window.self){gtag('js',new Date());gtag('config','G-GYECB8NL2P',{dashboard_name:"WebEngage Pulse"});}</script>
+<title>WebEngage · Lucira</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%237A5754'/%3E%3Cpath d='M7 5h10l3 5-8 10-8-10z' fill='none' stroke='%23FFF8F0' stroke-width='1.4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Josefin+Sans:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="/static/dash.js?v=3"></script>
+</head>
+<body>
+<div id="dash-root">
+<style>
+/* Layout: brand hero band, sticky filter rail, KPI strip, channel cards, trend, journey-stage board + heatmap, detail ledger */
+html,body{margin:0;padding:0;background:#F6ECE6;min-height:100%}
+#dash-root{min-height:100vh}
+.dash-skeleton:empty::before{content:"";display:inline-block;width:5.5em;height:.8em;border-radius:6px;vertical-align:middle;
+  background:linear-gradient(90deg,rgba(122,87,84,.10),rgba(122,87,84,.22),rgba(122,87,84,.10));background-size:200% 100%;animation:wxsh 1.2s linear infinite}
+@keyframes wxsh{to{background-position:-200% 0}}
+.wx-hero .dash-skeleton:empty::before{background:linear-gradient(90deg,rgba(255,248,240,.18),rgba(255,248,240,.4),rgba(255,248,240,.18));background-size:200% 100%}
+html.wx-loading::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;z-index:50;
+  background:linear-gradient(90deg,transparent,#D9A7B4,#A05A64,transparent);background-size:50% 100%;background-repeat:no-repeat;animation:wxbar 1s linear infinite}
+@keyframes wxbar{from{background-position:-50% 0}to{background-position:150% 0}}
+html.wx-loading .wx-kpis,html.wx-loading .wx-sec{opacity:.6;transition:opacity .2s}
+.wx{
+  --taupe:#A68380; --taupe-deep:#7A5754; --cocoa:#4A3332; --cream:#F2DFCE; --blush:#F2DCE0; --rose:#D9A7B4; --mauve:#A05A64;
+  --bg:#F6ECE6; --surface:#FFFCFA; --surface-2:#FBF3EF; --surface-3:#F2E3DC; --hair:rgba(122,87,84,.16); --hair-2:rgba(122,87,84,.28);
+  --ink:#2B1F20; --ink-2:#5E4B49; --muted:#8B7774;
+  --good:#1B7A3E; --good-bg:#E3F3E8; --warn:#8A6100; --warn-bg:#FBEFCF; --crit:#B3261E; --crit-bg:#FBE4E1;
+  --c-sms:#A05A64; --c-wa:#2F7A55; --c-email:#0D4F8B; --c-push:#B08A2E; --c-rcs:#6B5B95;
+  --deliv:#C7A9A3; --fail:#C0392B;
+  --sans:"Jost","Futura",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --display:"Josefin Sans","Jost","Futura",system-ui,sans-serif;
+  color-scheme:light; color:var(--ink); font-family:var(--sans); font-size:14.5px; line-height:1.45;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M28 4 L52 28 L28 52 L4 28 Z M28 4 L28 52 M4 28 L52 28' fill='none' stroke='%237A5754' stroke-opacity='.045' stroke-width='1'/%3E%3C/svg%3E"),
+    radial-gradient(1100px 520px at 105% 0%, rgba(217,167,180,.38), transparent 62%),
+    radial-gradient(900px 560px at -8% 38%, rgba(242,223,206,.85), transparent 60%),
+    radial-gradient(700px 420px at 60% 100%, rgba(242,220,224,.7), transparent 65%),
+    var(--bg);
+  padding-bottom:48px; min-height:100%;
+}
+.wx *{box-sizing:border-box}
+.wx-in{max-width:1320px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wx h1,.wx h2,.wx h3{font-family:var(--display);text-wrap:balance;margin:0}
+.wx b{font-weight:600}
+
+/* Hero */
+.wx-hero{position:relative;overflow:hidden;color:#FFF8F0;
+  background:linear-gradient(118deg,#3E2A29 0%,#6A4A47 38%,#8E6763 68%,#A68380 100%);
+  padding-block:28px 30px;border-bottom:1px solid rgba(255,248,240,.15)}
+.wx-hero::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(600px 300px at 85% 30%,rgba(242,220,224,.22),transparent 70%),radial-gradient(400px 220px at 10% 110%,rgba(217,167,180,.25),transparent 70%)}
+.wx-art{position:absolute;right:-40px;top:-30px;width:520px;max-width:70%;height:auto;opacity:.5;pointer-events:none}
+.wx-art path,.wx-art line,.wx-art polyline{fill:none;stroke:#F2DCE0;stroke-width:1}
+.wx-pulse{stroke:#F2DFCE!important;stroke-width:1.6!important;opacity:.9}
+@media (prefers-reduced-motion:no-preference){
+  .wx-pulse{stroke-dasharray:900;stroke-dashoffset:900;animation:wxdraw 2.4s cubic-bezier(.2,.7,.2,1) .2s forwards}
+  @keyframes wxdraw{to{stroke-dashoffset:0}}
+}
+.wx-hero .wx-in{position:relative;z-index:1;display:grid;gap:14px}
+.wx-brand{display:flex;align-items:center;gap:14px}
+.wx-gem{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:rgba(255,248,240,.14);border:1px solid rgba(255,248,240,.28);flex:0 0 46px}
+.wx-eyebrow{margin:0;font-size:11.5px;letter-spacing:2.4px;text-transform:uppercase;color:#F2DCE0;opacity:.85}
+.wx-hero h1{font-size:clamp(24px,3.4vw,34px);letter-spacing:.4px;font-weight:700;line-height:1.1}
+.wx-take{margin:0;max-width:70ch;font-size:15.5px;color:#FBEFE8;line-height:1.55}
+.wx-take b{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}
+.wx-take .bad{color:#FFD3CC}
+.wx-meta{display:flex;flex-wrap:wrap;gap:8px}
+.wx-pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px;font-size:12.5px;background:rgba(255,248,240,.16);border:1px solid rgba(255,248,240,.25)}
+.wx-pill.solid{background:#FFF8F0;color:var(--taupe-deep);border-color:#FFF8F0}
+
+/* Filter rail */
+.wx-rail{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;margin-top:-1px;
+  background:rgba(255,252,250,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--hair);box-shadow:0 10px 24px -22px rgba(74,51,50,.8)}
+.wx-rail .wx-in{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding-block:10px}
+.wx-fg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.wx-fl{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.wx-seg{display:inline-flex;flex-wrap:wrap;gap:4px}
+.wx-btn{font:inherit;font-size:12.5px;border:1px solid var(--hair-2);background:var(--surface);color:var(--ink-2);border-radius:999px;padding:5px 12px;cursor:pointer;transition:background .15s,color .15s}
+.wx-btn:hover{background:var(--surface-3)}
+.wx-btn.on{background:var(--taupe-deep);border-color:var(--taupe-deep);color:#FFF8F0;font-weight:600}
+.wx-btn:disabled{opacity:.45;cursor:not-allowed}
+.wx-btn:focus-visible,.wx-in input:focus-visible,.wx-card:focus-visible,.wx-cat:focus-visible{outline:2px solid var(--mauve);outline-offset:2px}
+.wx-date{font:inherit;font-size:12.5px;border:1px solid var(--hair-2);border-radius:10px;padding:4px 8px;background:var(--surface);color:var(--ink)}
+.wx-chk{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-2);cursor:pointer}
+.wx-chk input{accent-color:var(--taupe-deep)}
+
+/* Sections */
+.wx-sec{margin-top:26px}
+.wx-sh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:12px;padding-bottom:7px;border-bottom:2px solid var(--rose)}
+.wx-sh h2{font-size:19px;color:var(--taupe-deep)}
+.wx-sh p{margin:0;color:var(--muted);font-size:12.5px}
+.wx-panel{background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:16px 18px;box-shadow:0 14px 32px -26px rgba(122,87,84,.75)}
+
+/* KPI strip */
+.wx-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
+@media (max-width:760px){.wx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wx-kpi{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--hair);border-radius:18px;padding:14px 16px 13px;min-width:0;box-shadow:0 14px 30px -26px rgba(122,87,84,.8)}
+.wx-kpi::before{content:"";position:absolute;inset:0 auto 0 0;width:100%;height:3px;background:var(--k,var(--taupe))}
+.wx-kpi .lab{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted)}
+.wx-kpi .val{font-family:var(--display);font-size:clamp(21px,2.1vw,27px);font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;margin-top:4px;line-height:1.15;overflow-wrap:anywhere}
+.wx-kpi .sub{font-size:12px;color:var(--muted);margin-top:4px;min-height:18px}
+.wx-kpi.hero-fail{background:linear-gradient(150deg,#FFF5F3,#FBE4E1)}
+.wx-chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.wx-chip.good{background:var(--good-bg);color:var(--good)}
+.wx-chip.bad{background:var(--crit-bg);color:var(--crit)}
+.wx-chip.flat{background:var(--surface-3);color:var(--ink-2)}
+
+/* Event board */
+.wx-ev{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;min-width:760px}
+.wx-ev th,.wx-ev td{padding:12px 14px;border-bottom:1px solid var(--hair);text-align:right;vertical-align:top}
+.wx-ev thead th{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink-2);font-weight:600;background:var(--surface-2);border-bottom:2px solid var(--hair);white-space:nowrap}
+.wx-ev thead th .wx-dot{margin-right:6px;vertical-align:1px}
+.wx-ev thead th.all{background:var(--surface-3)}
+.wx-ev tbody th{text-align:left;font-weight:500;color:var(--ink);font-size:13.5px;white-space:nowrap}
+.wx-ev tbody th small{display:block;color:var(--muted);font-size:11.5px;font-weight:400;margin-top:2px}
+.wx-ev tbody tr:last-child th,.wx-ev tbody tr:last-child td{border-bottom:none}
+.wx-ev td.all{background:rgba(242,227,220,.45)}
+.wx-ev td .n{display:block;font-family:var(--display);font-weight:700;font-size:18px;color:var(--ink);line-height:1.2}
+.wx-ev td .k{display:block;font-size:11px;color:var(--muted);margin-top:1px}
+.wx-ev td .wx-chip{margin-top:5px}
+.wx-ev tr.fail td .n{color:var(--crit)}
+.wx-ev td.na .n{color:var(--muted);font-weight:400;font-size:14px}
+.wx-ev td.sel{box-shadow:inset 0 3px 0 var(--cc)}
+.wx-ev .ic{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;margin-right:8px;font-size:11px;font-weight:700;color:#FFF8F0;vertical-align:-5px}
+
+/* Channel cards */
+.wx-chgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+@media (max-width:1100px){.wx-chgrid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
+.wx-card{position:relative;overflow:hidden;background:var(--surface);border:1px solid var(--hair);border-radius:20px;padding:16px 16px 14px;cursor:pointer;min-width:0;transition:transform .18s,box-shadow .18s;box-shadow:0 12px 30px -22px rgba(122,87,84,.7)}
+.wx-card::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:var(--cc)}
+.wx-card:hover{transform:translateY(-2px);box-shadow:0 18px 34px -22px rgba(122,87,84,.85)}
+.wx-card.on{border-color:var(--cc);box-shadow:0 0 0 2px var(--cc),0 18px 34px -22px rgba(122,87,84,.85)}
+.wx-card.dim{opacity:.55}
+.wx-card .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wx-card h3{font-size:16px;color:var(--ink);display:flex;align-items:center;gap:8px}
+.wx-dot{width:10px;height:10px;border-radius:50%;background:var(--cc);display:inline-block}
+.wx-ring{flex:0 0 auto}
+.wx-ring text{font-family:var(--display);font-weight:700}
+.wx-rows{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin-top:10px;font-size:13px}
+.wx-rows dt{color:var(--muted)}
+.wx-rows dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:500}
+.wx-rows dd.f{color:var(--crit);font-weight:600}
+.wx-bar{height:8px;border-radius:5px;background:var(--surface-3);overflow:hidden;display:flex;margin-top:10px}
+.wx-bar i{display:block;height:100%}
+.wx-card .foot{margin-top:9px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
+/* Charts */
+.wx-chart{position:relative;min-height:300px}
+.wx-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.wx-axis text{fill:var(--muted);font-size:11px;font-family:var(--sans)}
+.wx-axis path,.wx-axis line{stroke:var(--hair-2)}
+.wx-grid line{stroke:var(--hair)}
+.wx-grid path{display:none}
+.wx-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--ink-2);margin-bottom:8px}
+.wx-legend span{display:inline-flex;align-items:center;gap:6px}
+.wx-sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+.wx-sw.line{height:3px;border-radius:2px;background:var(--ink)}
+.wx-tip{position:absolute;pointer-events:none;background:var(--cocoa);color:#FFF8F0;border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.5;white-space:nowrap;z-index:4;box-shadow:0 10px 24px -10px rgba(0,0,0,.5);font-variant-numeric:tabular-nums}
+.wx-tip b{color:#fff}
+.wx-empty{display:grid;place-items:center;min-height:180px;color:var(--muted);font-size:13.5px;text-align:center;padding:16px}
+.wx-err{color:var(--crit)}
+
+/* Journey stage board */
+.wx-two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px}
+@media (max-width:900px){.wx-two{grid-template-columns:minmax(0,1fr)}}
+.wx-cats{display:grid;gap:4px}
+.wx-cat{display:grid;grid-template-columns:minmax(110px,150px) minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 8px;border-radius:12px;cursor:pointer;border:1px solid transparent}
+.wx-cat:hover{background:var(--surface-2)}
+.wx-cat.on{background:var(--surface-3);border-color:var(--hair-2)}
+.wx-cat .nm{font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wx-cat .nm small{display:block;color:var(--muted);font-size:11.5px;font-weight:400}
+.wx-cat.nd .nm{color:var(--warn)}
+.wx-cat .bar{height:12px;border-radius:6px;background:var(--surface-3);overflow:hidden;display:flex}
+.wx-cat .bar i{display:block;height:100%}
+.wx-cat .num{text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:96px}
+.wx-cat .num em{font-style:normal;display:block;font-size:11.5px}
+.wx-heat{width:100%;border-collapse:separate;border-spacing:3px;font-size:12.5px}
+.wx-heat th{font-weight:500;color:var(--muted);font-size:11px;letter-spacing:.6px;text-transform:uppercase;padding:4px;text-align:center}
+.wx-heat th.r{text-align:left;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.wx-heat td{text-align:center;border-radius:8px;padding:8px 4px;font-variant-numeric:tabular-nums;font-weight:600;min-width:54px}
+.wx-heat td.na{color:var(--muted);font-weight:400;background:var(--surface-2)}
+.wx-scroll{overflow-x:auto;min-width:0}
+.wx-scale{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-top:10px}
+.wx-scale i{display:block;width:140px;height:8px;border-radius:4px;background:linear-gradient(90deg,#F3E9E4,#F2C6BE,#D9675A,#9E1F15)}
+
+/* Top failures */
+.wx-top{display:grid;gap:8px}
+.wx-toprow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.wx-toprow .n{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wx-toprow .n small{color:var(--muted);margin-left:6px}
+.wx-toprow .v{font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums;color:var(--crit);font-weight:600}
+.wx-toprow .b{grid-column:1/-1;height:6px;border-radius:4px;background:var(--surface-3);overflow:hidden}
+.wx-toprow .b i{display:block;height:100%;background:linear-gradient(90deg,#D9675A,#9E1F15);border-radius:4px}
+
+/* Ledger table */
+.wx-tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
+.wx-search{font:inherit;font-size:13px;border:1px solid var(--hair-2);border-radius:999px;padding:6px 14px;background:var(--surface);color:var(--ink);min-width:0;width:260px;max-width:100%}
+.wx-tw{overflow-x:auto;border:1px solid var(--hair);border-radius:14px;background:var(--surface)}
+.wx-t{width:100%;border-collapse:collapse;font-size:13px;min-width:880px}
+.wx-t th{position:sticky;top:0;background:var(--surface-2);color:var(--ink-2);font-size:11px;letter-spacing:.6px;text-transform:uppercase;font-weight:600;text-align:right;padding:10px 10px;border-bottom:2px solid var(--hair);cursor:pointer;white-space:nowrap;user-select:none}
+.wx-t th.l,.wx-t td.l{text-align:left}
+.wx-t th[aria-sort="descending"]::after{content:" ↓";color:var(--mauve)}
+.wx-t th[aria-sort="ascending"]::after{content:" ↑";color:var(--mauve)}
+.wx-t td{padding:8px 10px;border-bottom:1px solid var(--hair);text-align:right;font-variant-numeric:tabular-nums}
+.wx-t tbody tr:nth-child(even) td{background:#FDF8F5}
+.wx-t tbody tr:hover td{background:#F7ECE6}
+.wx-t td.nm{max-width:340px;overflow-wrap:anywhere;font-weight:500}
+.wx-t td.f{color:var(--crit);font-weight:600}
+.wx-tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+.wx-tag.j{background:#E8E0F3;color:#4E3F7A}
+.wx-tag.b{background:#F7E3D3;color:#8A4B1F}
+.wx-tag.nd{background:var(--warn-bg);color:var(--warn)}
+.wx-tag.cat{background:var(--surface-3);color:var(--ink-2)}
+.wx-tag.ch{background:transparent;border:1px solid currentColor}
+.wx-fr{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
+.wx-fr i{display:inline-block;width:44px;height:6px;border-radius:3px;background:var(--surface-3);position:relative;overflow:hidden}
+.wx-fr i b{position:absolute;inset:0 auto 0 0;background:var(--fail)}
+.wx-more{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.wx-activecat{display:inline-flex;align-items:center;gap:6px}
+
+/* Notes */
+/* View tabs + Logic tab */
+.wx-tabs .wx-btn{font-size:13px;padding:6px 16px}
+.wx.view-logic .wx-rail .wx-fg:not(.wx-tabs),.wx.view-logic .wx-rail .wx-chk{display:none}
+.wx.view-funnel .wx-rail [aria-label="Trend granularity"]{display:none}
+.wx-subtabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+.wx-sub{font:inherit;display:grid;gap:2px;text-align:left;cursor:pointer;border:1px solid var(--hair-2);background:var(--surface);color:var(--ink-2);border-radius:16px;padding:12px 16px;transition:background .15s,box-shadow .15s}
+.wx-sub b{font-family:var(--display);font-size:18px;letter-spacing:.8px;color:var(--taupe-deep)}
+.wx-sub small{font-size:12px;color:var(--muted)}
+.wx-sub:hover{background:var(--surface-3)}
+.wx-sub.on{background:var(--taupe-deep);border-color:var(--taupe-deep);box-shadow:0 12px 26px -18px rgba(74,51,50,.9)}
+.wx-sub.on b,.wx-sub.on small{color:#FFF8F0}
+.wx-sub:focus-visible{outline:2px solid var(--mauve);outline-offset:2px}
+/* TOF / MOF / BOF tabs */
+.wx-fhead{display:grid;gap:6px;margin-top:20px}
+.wx-fhead h2{font-size:22px;color:var(--taupe-deep)}
+.wx-fhead p{margin:0;color:var(--ink-2);font-size:13.5px;max-width:95ch}
+.wx-kpis.f6{grid-template-columns:repeat(4,minmax(0,1fr))}
+.wx-stg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.wx-stg{grid-template-columns:minmax(0,1fr)}}
+.wx-stg .wx-card{cursor:pointer}
+.wx-stg .wx-card.empty{cursor:default;opacity:.7}
+.wx-stg .wx-card.empty:hover{transform:none}
+.wx-stg .subs{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}
+.wx-stg .none{margin-top:12px;color:var(--muted);font-size:12.5px}
+.wx-tag.m-exact{background:var(--good-bg);color:var(--good)}
+.wx-tag.m-journey{background:var(--warn-bg);color:var(--warn)}
+.wx-tag.m-visits{background:var(--surface-3);color:var(--ink-2)}
+.wx-tag.st-Pre{background:#E3ECF7;color:#0D4F8B}
+.wx-tag.st-Transit{background:#F7E3D3;color:#8A4B1F}
+.wx-tag.st-Post{background:#E3F3E8;color:#1B7A3E}
+.wx-tag.fn{background:var(--taupe-deep);color:#FFF8F0}
+.wx-fchips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+.wx-fchips .wx-fl{margin-right:4px}
+.wx-fchips .wx-btn{font-size:12px;padding:4px 10px}
+.wx-fchips .wx-fchip-blank:not(.on){border-color:var(--warn);color:var(--warn)}
+.wx-fchip-note{font-size:12.5px}
+.wx-subtabs.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:700px){.wx-subtabs.n4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.wx-cov{margin-top:12px;font-size:12.5px;color:var(--muted);max-width:110ch}
+#ftable th{cursor:pointer}
+.wx-flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:stretch}
+@media (max-width:980px){.wx-flow{grid-template-columns:1fr}}
+.wx-step{position:relative;background:var(--surface);border:1px solid var(--hair);border-radius:16px;padding:12px 14px;box-shadow:0 14px 32px -26px rgba(122,87,84,.75)}
+.wx-step .n{font-family:var(--display);font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--mauve)}
+.wx-step h3{font-size:14.5px;color:var(--taupe-deep);margin:4px 0 6px}
+.wx-step p{margin:0;font-size:12.5px;color:var(--ink-2)}
+.wx-step code,.wx-src code,.wx-map code{font-size:11.5px;background:var(--surface-3);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
+.wx-src{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:860px){.wx-src{grid-template-columns:1fr}}
+.wx-src .wx-panel h3{font-size:14.5px;color:var(--taupe-deep);margin:6px 0 8px;overflow-wrap:anywhere}
+.wx-src dl{display:grid;grid-template-columns:max-content 1fr;gap:5px 12px;margin:0;font-size:12.5px}
+.wx-src dt{color:var(--muted)}
+.wx-src dd{margin:0;color:var(--ink-2)}
+.wx-tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:600;letter-spacing:.3px}
+.wx-tag.live{background:var(--good-bg);color:var(--good)}
+.wx-tag.hist{background:var(--warn-bg);color:var(--warn)}
+.wx-tag.raw{background:var(--blush);color:var(--mauve)}
+.wx-tag.off{background:var(--crit-bg);color:var(--crit)}
+.wx-map{width:100%;border-collapse:collapse;font-size:12.5px;min-width:720px}
+.wx-map th{text-align:left;font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--hair-2)}
+.wx-map td{padding:8px 10px;border-bottom:1px solid var(--hair);vertical-align:top;color:var(--ink-2)}
+.wx-map td:first-child{font-weight:600;color:var(--ink)}
+.wx-notes{margin-top:26px}
+.wx-notes summary{cursor:pointer;font-family:var(--display);color:var(--taupe-deep);font-size:15.5px}
+.wx-notes ul{margin:10px 0 0;padding-left:20px;color:var(--ink-2);font-size:13.5px;max-width:95ch;display:grid;gap:6px}
+.wx-notes code{background:var(--surface-3);border-radius:4px;padding:1px 5px;font-size:12.5px}
+@media (max-width:560px){
+  .wx-cat{grid-template-columns:minmax(0,1fr) auto}
+  .wx-cat .bar{grid-column:1/-1;grid-row:2}
+  .wx-rail{position:static}
+}
+</style>
+
+<div class="wx">
+  <header class="wx-hero" id="top">
+    <svg class="wx-art" viewBox="0 0 520 300" aria-hidden="true">
+      <path d="M300 40 L380 40 L420 90 L340 230 L260 90 Z"></path>
+      <path d="M260 90 L420 90 M300 40 L320 90 L340 230 M380 40 L360 90 L340 230 M320 90 L340 40 L360 90"></path>
+      <path d="M440 120 L480 120 L500 145 L460 215 L420 145 Z" opacity=".6"></path>
+      <path d="M420 145 L500 145 M440 120 L450 145 L460 215 M480 120 L470 145 L460 215" opacity=".6"></path>
+      <polyline class="wx-pulse" points="0,262 90,262 112,262 124,228 136,290 150,206 164,262 250,262 268,262 278,240 290,276 300,262 520,262"></polyline>
+    </svg>
+    <div class="wx-in">
+      <div class="wx-brand">
+        <span class="wx-gem" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24"><path d="M7 3h10l4 6-9 12L3 9z M3 9h18 M9 3l3 6 3-6 M12 9v12" fill="none" stroke="#FFF8F0" stroke-width="1.3" stroke-linejoin="round"></path></svg>
+        </span>
+        <div>
+          <p class="wx-eyebrow">Lucira · Journey &amp; broadcast delivery</p>
+          <h1>WebEngage</h1>
+        </div>
+      </div>
+      <p class="wx-take" id="takeaway" data-read lang="en">
+        <b data-draw="t-sent" class="dash-skeleton" data-source="kpi" data-field="sent" data-where="period=cur"></b> messages went out in this window. <b data-draw="t-deliv" class="dash-skeleton" data-source="kpi" data-field="delivered" data-where="period=cur"></b> were delivered and <b data-draw="t-failed" class="dash-skeleton bad" data-source="kpi" data-field="failed" data-where="period=cur"></b> failed, a failure rate of <b data-draw="t-rate" class="dash-skeleton bad" data-source="kpi" data-field="failure_rate" data-where="period=cur"></b>. <span id="worstwrap" hidden>The weakest channel is <b data-draw="t-worst" data-source="worst" data-field="channel" data-row="0">—</b> at <b data-draw="t-worst-rate" data-source="worst" data-field="failure_rate" data-row="0">—</b> failed.</span>
+      </p>
+      <div class="wx-meta">
+        <span class="wx-pill solid">Showing <b data-draw="rangelabel">—</b></span>
+        <span class="wx-pill">Compared with <b data-draw="prevlabel">—</b></span>
+        <span class="wx-pill">Data available till <b data-draw="asof" data-source="bounds" data-field="max_date" data-row="0">—</b></span>
+      </div>
+    </div>
+  </header>
+
+  <nav class="wx-rail" id="filters" aria-label="Filters">
+    <div class="wx-in">
+      <div class="wx-fg wx-tabs" role="tablist" aria-label="View">
+        <span class="wx-fl">View</span>
+        <div class="wx-seg">
+          <button type="button" class="wx-btn on" role="tab" aria-selected="true" aria-controls="view-dash" data-view="dash">Dashboard</button>
+          <button type="button" class="wx-btn" role="tab" aria-selected="false" aria-controls="view-funnel" data-view="funnel" title="TOF, MOF and BOF">Funnel</button>
+          <button type="button" class="wx-btn" role="tab" aria-selected="false" aria-controls="view-logic" data-view="logic">Logic</button>
+        </div>
+      </div>
+      <div class="wx-fg" role="group" aria-label="Period">
+        <span class="wx-fl">Period</span>
+        <div class="wx-seg">
+          <button type="button" class="wx-btn" data-preset="latest" disabled>Latest day</button>
+          <button type="button" class="wx-btn" data-preset="l7" disabled>Last 7 days</button>
+          <button type="button" class="wx-btn" data-preset="week" disabled>This week</button>
+          <button type="button" class="wx-btn" data-preset="month" disabled>This month</button>
+          <button type="button" class="wx-btn" data-preset="lmonth" disabled>Last month</button>
+          <button type="button" class="wx-btn" data-preset="l30" disabled>Last 30 days</button>
+          <button type="button" class="wx-btn" data-preset="l90" disabled>Last 90 days</button>
+          <button type="button" class="wx-btn" data-preset="all" disabled>All time</button>
+        </div>
+      </div>
+      <div class="wx-fg" role="group" aria-label="Custom range">
+        <span class="wx-fl">Range</span>
+        <input class="wx-date" type="date" id="f-start" aria-label="Start date">
+        <span aria-hidden="true" style="color:var(--muted)">to</span>
+        <input class="wx-date" type="date" id="f-end" aria-label="End date">
+      </div>
+      <div class="wx-fg" role="group" aria-label="Trend granularity">
+        <span class="wx-fl">Trend</span>
+        <div class="wx-seg">
+          <button type="button" class="wx-btn" data-grain="DAY">Daily</button>
+          <button type="button" class="wx-btn" data-grain="WEEK(MONDAY)">Weekly</button>
+          <button type="button" class="wx-btn" data-grain="MONTH">Monthly</button>
+        </div>
+      </div>
+      <div class="wx-fg" role="group" aria-label="Type">
+        <span class="wx-fl">Type</span>
+        <div class="wx-seg">
+          <button type="button" class="wx-btn" data-type="all">All</button>
+          <button type="button" class="wx-btn" data-type="Journey">Journeys</button>
+          <button type="button" class="wx-btn" data-type="Broadcast">Broadcasts</button>
+        </div>
+      </div>
+      <div class="wx-fg" role="group" aria-label="Channel">
+        <span class="wx-fl">Channel</span>
+        <div class="wx-seg">
+          <button type="button" class="wx-btn" data-channel="all">All</button>
+          <button type="button" class="wx-btn" data-channel="SMS">SMS</button>
+          <button type="button" class="wx-btn" data-channel="WhatsApp">WhatsApp</button>
+          <button type="button" class="wx-btn" data-channel="Email">Email</button>
+          <button type="button" class="wx-btn" data-channel="Push">Push</button>
+          <button type="button" class="wx-btn" data-channel="RCS">RCS</button>
+        </div>
+      </div>
+      <label class="wx-chk"><input type="checkbox" id="f-hidetest"> Hide test journeys</label>
+    </div>
+  </nav>
+
+  <main class="wx-in">
+   <div id="view-dash" role="tabpanel">
+    <section id="kpis" class="wx-kpis" aria-label="Headline KPIs">
+      <div class="wx-kpi" style="--k:var(--taupe-deep)"><div class="lab">Sent</div><div class="val dash-skeleton" data-draw="k-sent" data-source="kpi" data-field="sent" data-where="period=cur"></div><div class="sub" data-draw="d-sent"></div></div>
+      <div class="wx-kpi" style="--k:var(--good)"><div class="lab">Delivered</div><div class="val dash-skeleton" data-draw="k-delivered" data-source="kpi" data-field="delivered" data-where="period=cur"></div><div class="sub" data-draw="d-delivered"></div></div>
+      <div class="wx-kpi hero-fail" style="--k:var(--crit)"><div class="lab">Failed</div><div class="val dash-skeleton" data-draw="k-failed" data-source="kpi" data-field="failed" data-where="period=cur"></div><div class="sub" data-draw="d-failed"></div></div>
+      <div class="wx-kpi hero-fail" style="--k:var(--crit)"><div class="lab">Failure rate</div><div class="val dash-skeleton" data-draw="k-failure_rate" data-source="kpi" data-field="failure_rate" data-where="period=cur"></div><div class="sub" data-draw="d-failure_rate"></div></div>
+      <div class="wx-kpi" style="--k:var(--good)"><div class="lab">Delivery rate</div><div class="val dash-skeleton" data-draw="k-delivery_rate" data-source="kpi" data-field="delivery_rate" data-where="period=cur"></div><div class="sub" data-draw="d-delivery_rate"></div></div>
+      <div class="wx-kpi" style="--k:var(--c-email)"><div class="lab">Opened / read</div><div class="val dash-skeleton" data-draw="k-opened" data-source="kpi" data-field="opened" data-where="period=cur"></div><div class="sub" data-draw="d-opened"></div></div>
+      <div class="wx-kpi" style="--k:var(--mauve)"><div class="lab">Clicked</div><div class="val dash-skeleton" data-draw="k-clicked" data-source="kpi" data-field="clicked" data-where="period=cur"></div><div class="sub" data-draw="d-clicked"></div></div>
+      <div class="wx-kpi" style="--k:var(--c-rcs)"><div class="lab">Active journeys · broadcasts</div><div class="val"><span data-draw="k-j" data-source="kpi" data-field="journeys" data-where="period=cur">—</span> · <span data-draw="k-b" data-source="kpi" data-field="broadcasts" data-where="period=cur">—</span></div><div class="sub">with at least one send</div></div>
+    </section>
+
+    <section class="wx-sec" id="events">
+      <div class="wx-sh"><h2>Event counts</h2><p>Every WebEngage event by channel for the selected period, with the change against the previous period</p></div>
+      <div class="wx-panel" style="padding:0;overflow:hidden">
+        <div class="wx-scroll" data-draw="eventboard" data-source="events"></div>
+      </div>
+    </section>
+
+    <section class="wx-sec" id="channels">
+      <div class="wx-sh"><h2>Channel health</h2><p>Failed = sent − delivered. Tap a channel to filter the whole page.</p></div>
+      <div class="wx-chgrid" data-draw="channels" data-source="by_channel"></div>
+    </section>
+
+    <section class="wx-sec" id="trend">
+      <div class="wx-sh"><h2>Sent, delivered and failed over time</h2><p data-draw="trendnote">—</p></div>
+      <div class="wx-panel">
+        <div class="wx-legend">
+          <span><i class="wx-sw" style="background:var(--deliv)"></i>Delivered</span>
+          <span><i class="wx-sw" style="background:var(--fail)"></i>Failed</span>
+          <span><i class="wx-sw line"></i>Failure rate (right axis)</span>
+        </div>
+        <div class="wx-chart" data-draw="trendchart" data-source="trend_c"></div>
+      </div>
+    </section>
+
+    <section class="wx-sec" id="stages">
+      <div class="wx-sh"><h2>Journeys by stage</h2><p>Stage comes from the journey name. Names that match no stage fall under Not Defined.</p></div>
+      <div class="wx-two">
+        <div class="wx-panel">
+          <div class="wx-legend">
+            <span><i class="wx-sw" style="background:var(--deliv)"></i>Delivered</span>
+            <span><i class="wx-sw" style="background:var(--fail)"></i>Failed</span>
+            <span style="color:var(--muted)">Tap a stage to filter the ledger below</span>
+          </div>
+          <div class="wx-cats" data-draw="cats" data-source="by_cat"></div>
+        </div>
+        <div class="wx-panel">
+          <h3 style="font-size:15.5px;color:var(--taupe-deep);margin-bottom:8px">Failure rate by stage and channel</h3>
+          <div class="wx-scroll" data-draw="matrix" data-source="matrix"></div>
+          <div class="wx-scale"><span>0%</span><i></i><span>60%+</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wx-sec" id="topfail">
+      <div class="wx-sh"><h2>Where the most messages failed</h2><p>Top journeys and broadcasts by failed count, per channel</p></div>
+      <div class="wx-panel"><div class="wx-top" data-draw="topfail" data-source="table"></div></div>
+    </section>
+
+    <section class="wx-sec" id="ledger">
+      <div class="wx-sh"><h2>Journey and broadcast ledger</h2><p>One row per journey or broadcast and channel. Click a column to sort.</p></div>
+      <div class="wx-tools">
+        <input class="wx-search" type="search" id="f-search" placeholder="Search journey, broadcast or stage" aria-label="Search the ledger">
+        <span class="wx-activecat" data-draw="catchip"></span>
+      </div>
+      <div class="wx-fchips" data-draw="fchips" aria-label="Filter the ledger by funnel tag"></div>
+      <div class="wx-tw">
+        <table class="wx-t" data-source="table" data-row-key="key">
+          <thead><tr>
+            <th class="l" data-field="type" data-sort="type">Type</th>
+            <th class="l" data-field="category" data-sort="category">Stage</th>
+            <th class="l" data-field="funnel" data-sort="funnel" title="TOF, MOF or BOF from the link tag (GA4 utm_campaign)">Funnel</th>
+            <th class="l" data-field="fstage" data-sort="fstage" title="Pre, Transit or Post from the same link tag">Funnel stage</th>
+            <th class="l" data-field="name" data-sort="name">Journey / broadcast</th>
+            <th class="l" data-field="channel" data-sort="channel">Channel</th>
+            <th data-field="sent" data-sort="sent">Sent</th>
+            <th data-field="delivered" data-sort="delivered">Delivered</th>
+            <th data-field="failed" data-sort="failed">Failed</th>
+            <th data-field="failure_rate" data-sort="failure_rate">Fail %</th>
+            <th data-field="opened" data-sort="opened">Opened / read</th>
+            <th data-field="clicked" data-sort="clicked">Clicked</th>
+            <th data-field="last_date" data-sort="last_date">Last sent</th>
+          </tr></thead>
+          <tbody data-draw="rows"></tbody>
+        </table>
+      </div>
+      <div class="wx-more">
+        <span data-draw="rowcount">—</span>
+        <button type="button" class="wx-btn" id="f-more">Show 50 more</button>
+      </div>
+    </section>
+
+   </div>
+
+   <div id="view-funnel" role="tabpanel" hidden>
+    <div class="wx-subtabs n4" role="tablist" aria-label="Funnel stage">
+      <button type="button" class="wx-sub" role="tab" data-fview="tof"><b>TOF</b><small>Top of funnel</small></button>
+      <button type="button" class="wx-sub" role="tab" data-fview="mof"><b>MOF</b><small>Middle of funnel</small></button>
+      <button type="button" class="wx-sub" role="tab" data-fview="bof"><b>BOF</b><small>Bottom of funnel</small></button>
+      <button type="button" class="wx-sub" role="tab" data-fview="notag"><b>No tag</b><small>Link has no TOF, MOF or BOF</small></button>
+    </div>
+    <div class="wx-fhead">
+      <h2 data-draw="f-title">—</h2>
+      <p data-draw="f-intro">—</p>
+    </div>
+    <section class="wx-kpis" aria-label="Funnel KPIs">
+      <div class="wx-kpi" style="--k:var(--taupe-deep)"><div class="lab">Sent</div><div class="val dash-skeleton" data-draw="fk" data-k="sent"></div><div class="sub" data-draw="fk-sub" data-k="sent"></div></div>
+      <div class="wx-kpi" style="--k:var(--good)"><div class="lab">Delivered</div><div class="val dash-skeleton" data-draw="fk" data-k="delivered"></div><div class="sub" data-draw="fk-sub" data-k="delivered"></div></div>
+      <div class="wx-kpi hero-fail" style="--k:var(--crit)"><div class="lab">Failed</div><div class="val dash-skeleton" data-draw="fk" data-k="failed"></div><div class="sub" data-draw="fk-sub" data-k="failed"></div></div>
+      <div class="wx-kpi" style="--k:var(--mauve)"><div class="lab">Clicked</div><div class="val dash-skeleton" data-draw="fk" data-k="clicked"></div><div class="sub" data-draw="fk-sub" data-k="clicked"></div></div>
+      <div class="wx-kpi" style="--k:var(--c-email)"><div class="lab">Site visits (GA4)</div><div class="val dash-skeleton" data-draw="fk" data-k="sessions"></div><div class="sub" data-draw="fk-sub" data-k="sessions"></div></div>
+      <div class="wx-kpi" style="--k:var(--c-push)"><div class="lab">Add to cart</div><div class="val dash-skeleton" data-draw="fk" data-k="atc"></div><div class="sub" data-draw="fk-sub" data-k="atc"></div></div>
+      <div class="wx-kpi" style="--k:var(--c-wa)"><div class="lab">Purchases</div><div class="val dash-skeleton" data-draw="fk" data-k="purchases"></div><div class="sub" data-draw="fk-sub" data-k="purchases"></div></div>
+      <div class="wx-kpi" style="--k:var(--c-rcs)"><div class="lab">Messages · journeys</div><div class="val dash-skeleton" data-draw="fk" data-k="msgs"></div><div class="sub">with at least one send</div></div>
+    </section>
+
+    <section class="wx-sec">
+      <div class="wx-sh"><h2>Pre, Transit and Post</h2><p>Stage comes from the same link tag. Tap a stage to filter the table below.</p></div>
+      <div class="wx-stg" data-draw="f-stages"></div>
+    </section>
+
+    <section class="wx-sec">
+      <div class="wx-sh"><h2>Messages in this funnel</h2><p>One row per WebEngage message and channel. Click a column to sort.</p></div>
+      <div class="wx-tools">
+        <input class="wx-search" type="search" id="f-fsearch" placeholder="Search journey, message or tag" aria-label="Search the funnel table">
+        <span data-draw="f-stagechip"></span>
+      </div>
+      <div class="wx-tw">
+        <table class="wx-t" id="ftable">
+          <thead><tr>
+            <th class="l" data-fsort="stage">Stage</th>
+            <th class="l" data-fsort="sub_tag">Tag</th>
+            <th class="l" data-fsort="name">Journey</th>
+            <th class="l" data-fsort="campaign">Message</th>
+            <th class="l" data-fsort="channel">Channel</th>
+            <th data-fsort="sent" aria-sort="descending">Sent</th>
+            <th data-fsort="delivered">Delivered</th>
+            <th data-fsort="failure_rate">Fail %</th>
+            <th data-fsort="clicked">Clicked</th>
+            <th data-fsort="sessions">Visits</th>
+            <th data-fsort="atc">Add to cart</th>
+            <th data-fsort="purchases">Purchases</th>
+            <th class="l" data-fsort="match">Tag found by</th>
+          </tr></thead>
+          <tbody data-draw="f-rows"></tbody>
+        </table>
+      </div>
+      <div class="wx-more"><span data-draw="f-count">—</span></div>
+      <p class="wx-cov" data-draw="f-cov"></p>
+    </section>
+   </div>
+
+   <div id="view-logic" role="tabpanel" hidden>
+    <section class="wx-sec">
+      <div class="wx-sh"><h2>How the data gets here</h2><p>From WebEngage to this page, in order</p></div>
+      <div class="wx-flow">
+        <div class="wx-step"><div class="n">Step 1</div><h3>WebEngage</h3><p>Every email, push, SMS, WhatsApp and RCS event (accepted, sent, read, clicked, failed) is logged by WebEngage.</p></div>
+        <div class="wx-step"><div class="n">Step 2</div><h3>WebEngage data share</h3><p>WebEngage shares the raw events with us in BigQuery as <code>test-webengage.11b56595a_shared</code>, one view per channel, plus journey and campaign name lists.</p></div>
+        <div class="wx-step"><div class="n">Step 3</div><h3>Daily rebuild, 6:00 AM IST</h3><p>The scheduled query <b>Webengage_Final</b> counts the events per user, campaign, channel and day, and rebuilds the summary table from scratch. Today is left out, so data runs till yesterday.</p></div>
+        <div class="wx-step"><div class="n">Step 4</div><h3>Summary tables</h3><p><code>webengage.Webengage_Final</code> (live, from 21 Aug 2025) plus <code>webengage.Webengage_Final_pre_20250821</code> (history, 26 Apr to 20 Aug 2025), joined into one series.</p></div>
+        <div class="wx-step"><div class="n">Step 5</div><h3>This dashboard</h3><p>Cloud Run service <b>webengage-pulse</b> queries the two tables live. Each date range is kept for 15 minutes, then read again.</p></div>
+      </div>
+    </section>
+
+    <section class="wx-sec">
+      <div class="wx-sh"><h2>Tables and where each one comes from</h2><p>All in project lucirajewelry-prod unless noted</p></div>
+      <div class="wx-src">
+        <div class="wx-panel">
+          <span class="wx-tag live">Used · live</span>
+          <h3>webengage.Webengage_Final</h3>
+          <dl>
+            <dt>Region</dt><dd>US</dd>
+            <dt>Filled by</dt><dd>Scheduled query <b>Webengage_Final</b>, every day at 00:30 UTC (6:00 AM IST). Replaces the whole table each run.</dd>
+            <dt>Built from</dt><dd>The five channel views and the two name lists in the WebEngage data share (cards below)</dd>
+            <dt>Dates</dt><dd>21 Aug 2025 till yesterday</dd>
+            <dt>Used for</dt><dd>Every date from 21 Aug 2025 onward</dd>
+          </dl>
+        </div>
+        <div class="wx-panel">
+          <span class="wx-tag hist">Used · history</span>
+          <h3>webengage.Webengage_Final_pre_20250821</h3>
+          <dl>
+            <dt>Region</dt><dd>US</dd>
+            <dt>Filled by</dt><dd>One-time copy on 2 Dec 2026 from <code>Lucira_Prod.Webengage_Final</code>. Never changes.</dd>
+            <dt>Why</dt><dd>The live table starts on 21 Aug 2025. Older days exist only in this saved copy.</dd>
+            <dt>Dates</dt><dd>26 Apr 2025 to 20 Aug 2025 (1,93,483 rows)</dd>
+            <dt>Used for</dt><dd>Every date before 21 Aug 2025</dd>
+          </dl>
+        </div>
+        <div class="wx-panel">
+          <span class="wx-tag raw">Raw source</span>
+          <h3>test-webengage.11b56595a_shared · channel views</h3>
+          <dl>
+            <dt>Owner</dt><dd>WebEngage (shared into our BigQuery, read-only)</dd>
+            <dt>Views</dt><dd><code>email_view_v1</code>, <code>push_notification_view_v1</code>, <code>sms_view_v1</code>, <code>whatsapp_view_v1</code>, <code>rcs_view_v1</code></dd>
+            <dt>Holds</dt><dd>One row per event, with user (luid, cuid), campaign (experiment_id), journey_id and event time</dd>
+          </dl>
+        </div>
+        <div class="wx-panel">
+          <span class="wx-tag raw">Raw source</span>
+          <h3>test-webengage.11b56595a_shared · name lists</h3>
+          <dl>
+            <dt>Owner</dt><dd>WebEngage (shared, read-only)</dd>
+            <dt>Views</dt><dd><code>journeys_meta_view_v1</code> gives the journey title for a journey_id. <code>campaign_meta_view_v1</code> gives the campaign name for an experiment_id.</dd>
+            <dt>Rule</dt><dd>An event with no journey_id is a one-time send: journey title <code>ONE_TIME</code>, named by its campaign.</dd>
+          </dl>
+        </div>
+        <div class="wx-panel">
+          <span class="wx-tag off">Not used</span>
+          <h3>Lucira_Prod.Webengage_Final</h3>
+          <dl>
+            <dt>Region</dt><dd>asia-south1 (Mumbai)</dd>
+            <dt>Filled by</dt><dd>Cross-region copy <b>webengage_dataset_transfer</b>, every day at 01:00 UTC, from the US <code>webengage</code> dataset</dd>
+            <dt>Why not used</dt><dd>That copy does not overwrite tables that already exist, so this table was copied once on 11 Jul 2026 and never updated. Its data stops at 10 Jul 2026.</dd>
+            <dt>Dates</dt><dd>26 Apr 2025 to 10 Jul 2026, frozen</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="wx-sec">
+      <div class="wx-sh"><h2>Which WebEngage event becomes which number</h2><p>Set in the daily rebuild (step 3)</p></div>
+      <div class="wx-panel wx-scroll" style="padding:6px 8px">
+        <table class="wx-map">
+          <thead><tr><th>Channel</th><th>Sent</th><th>Delivered</th><th>Opened / read</th><th>Clicked</th></tr></thead>
+          <tbody>
+            <tr><td>Email</td><td><code>email_accepted</code></td><td><code>email_accepted</code> − <code>email_discarded</code></td><td><code>email_open</code>, unique</td><td><code>email_click</code>, unique</td></tr>
+            <tr><td>Push</td><td><code>push_notification_accepted</code> + <code>push_notification_rejected</code></td><td><code>push_notification_accepted</code></td><td><code>push_notification_view</code></td><td><code>push_notification_click</code>, unique</td></tr>
+            <tr><td>SMS</td><td><code>sms_accepted</code> + <code>sms_rejected</code></td><td><code>sms_sent</code></td><td>None</td><td><code>sms_click</code>, unique</td></tr>
+            <tr><td>WhatsApp</td><td><code>whatsapp_accepted</code></td><td><code>whatsapp_sent</code></td><td><code>whatsapp_read</code></td><td><code>whatsapp_click</code>, unique</td></tr>
+            <tr><td>RCS</td><td><code>rcs_accepted</code></td><td><code>rcs_accepted</code> − <code>rcs_failed</code></td><td><code>rcs_read</code></td><td><code>rcs_click</code>, unique</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul style="margin:10px 0 0;padding-left:20px;color:var(--ink-2);font-size:13.5px;max-width:95ch;display:grid;gap:6px">
+        <li><b>Unique</b> means only the first such event per user, campaign and event type is counted.</li>
+        <li>Dates are India time (IST). Events with no campaign (experiment_id) are left out.</li>
+      </ul>
+    </section>
+
+    <section class="wx-sec">
+      <div class="wx-sh"><h2>TOF, MOF and BOF tabs</h2><p>Where the funnel tag comes from and how it is joined</p></div>
+      <div class="wx-src">
+        <div class="wx-panel">
+          <span class="wx-tag live">Used · live</span>
+          <h3>ga4_data.webengage_ga4_sessions</h3>
+          <dl>
+            <dt>Region</dt><dd>asia-south1 (Mumbai)</dd>
+            <dt>Filled by</dt><dd>Scheduled query <b>webengage_ga4_sessions_daily</b>, every day at 07:00 UTC (12:30 PM IST). It reads the GA4 export <code>analytics_478308692.events_*</code> and rebuilds the last 4 days, so late GA4 days are picked up.</dd>
+            <dt>Grain</dt><dd>One row per GA4 visit from a WebEngage link (utm_source <code>trigger</code> for journeys or <code>broadcast</code>): date, utm_campaign, funnel, stage, page views, add to carts, purchases, revenue. From May 2025.</dd>
+            <dt>Used for</dt><dd>The funnel tag on every tab, and the site visits, add to carts and purchases after a click.</dd>
+          </dl>
+        </div>
+        <div class="wx-panel">
+          <span class="wx-tag raw">How the tag is read</span>
+          <h3>utm_campaign of the WebEngage link</h3>
+          <dl>
+            <dt>Example</dt><dd><code>product_view_1_whatsapp_abndai9_~214q3h3_mof_pre_pdp</code> = message name, journey_id, experiment_id, funnel, stage, tag</dd>
+            <dt>Funnel</dt><dd><code>tof</code>, <code>mof</code> or <code>bof</code> anywhere in the name, split by _ or -</dd>
+            <dt>Stage</dt><dd><code>pre</code>, <code>post</code>, <code>trans</code> (read as Transit). Words like store-pre-launch count only when a funnel word is also present.</dd>
+            <dt>Join</dt><dd>The experiment_id in the link matches <code>experiment_id</code> in <code>webengage.Webengage_Final</code>, so sends and visits land on the same message.</dd>
+          </dl>
+        </div>
+      </div>
+      <ul style="margin:10px 0 0;padding-left:20px;color:var(--ink-2);font-size:13.5px;max-width:95ch;display:grid;gap:6px">
+        <li><b>Exact</b>: GA4 has seen a tagged link for this message (all time, since Apr 2025). <b>Same journey</b>: the message never got a tagged visit, so it takes the tag of the busiest tagged message in its journey. Messages with neither go to the <b>No tag</b> tab and show "No tag" in the Funnel column of the Dashboard ledger.</li>
+        <li>A tag only reaches GA4 when someone clicks, so a message nobody ever clicked can stay untagged even if its link has a tag.</li>
+        <li><b>Purchases</b> count purchase events in the same GA4 visit as the click. A purchase on a later visit is not counted.</li>
+        <li>The tag list is read again every 6 hours; sends and visits for a date range are kept for 15 minutes.</li>
+      </ul>
+    </section>
+
+    <details class="wx-notes" id="notes" open>
+      <summary>How the dashboard works out its numbers</summary>
+      <ul>
+        <li><b>Source:</b> <code>lucirajewelry-prod.webengage.Webengage_Final</code> for 21 Aug 2025 onward and <code>Webengage_Final_pre_20250821</code> before that, queried live from BigQuery. Each date range is kept for 15 minutes, then read again.</li>
+        <li><b>Failed</b> = sent − delivered for the same rows and dates. WebEngage gives no separate failure column. A message sent on the last day of a window and delivered the next day counts as failed in that window.</li>
+        <li><b>Delivered</b> per channel: email delivered, push delivered, SMS delivered, WhatsApp delivered, RCS delivered. <b>Opened / read</b>: email unique opens, push impressions, WhatsApp read, RCS read (SMS has none). <b>Clicked</b>: unique clicks on every channel. Open and click rates are shares of delivered.</li>
+        <li><b>Broadcast</b>: journey title <code>ONE_TIME</code> (named by its campaign), or a title containing broadcast, camp, emailer, wish, invite, reminder, launch, announcement or a date such as 12-1-26. Everything else is a <b>Journey</b>.</li>
+        <li><b>Journey stage</b> from the journey name (case and separators ignored): Cart Abandoned (cart abandon), ATC (atc, add to cart), Checkout (checkout, address selected), Payment Page (payment), PDP View (product view, pdp), PDP Interaction (price breakup, size guide, engraving, pincode, notify me, catalog), Page View, Wishlist, Welcome &amp; Signup, Post Purchase (order, review, insurance), Wallet &amp; Savings, Store Visit. Anything else is <b>Not Defined</b>.</li>
+        <li><b>Test journeys</b> are titles containing the word test. The toggle hides them everywhere.</li>
+        <li><b>Periods</b> count back from the latest date in the table, so "Last 7 days" means the 7 days ending on the date shown as "Data available till". Every period is compared with the same number of days just before it.</li>
+      </ul>
+    </details>
+   </div>
+  </main>
+</div>
+
+<script>
+/* ---------- view tabs: Dashboard / TOF / MOF / BOF / Logic (kept in the URL as ?view=) ---------- */
+(() => {
+  // Funnel is one top tab; TOF / MOF / BOF are sub-tabs inside it (the URL keeps ?view=tof|mof|bof)
+  const root = document.querySelector('.wx'), btns = document.querySelectorAll('[data-view]'), subs = document.querySelectorAll('[data-fview]');
+  const FUNNEL = ['tof', 'mof', 'bof', 'notag'];
+  let lastF = 'tof';
+  function paint(v) {
+    if (v === 'funnel') v = lastF;
+    if (!FUNNEL.includes(v) && !['dash', 'logic'].includes(v)) v = 'dash';
+    const isF = FUNNEL.includes(v); if (isF) lastF = v;
+    root.classList.toggle('view-logic', v === 'logic');
+    root.classList.toggle('view-funnel', isF);
+    document.getElementById('view-dash').hidden = v !== 'dash';
+    document.getElementById('view-funnel').hidden = !isF;
+    document.getElementById('view-logic').hidden = v !== 'logic';
+    btns.forEach((b) => { const on = b.dataset.view === v || (isF && b.dataset.view === 'funnel'); b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    subs.forEach((b) => { const on = b.dataset.fview === v; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    return v;
+  }
+  function go(target) {
+    const before = dash.params().view, v = paint(target);
+    if (FUNNEL.includes(v) && v !== before) { WXfstate.stage = ''; WXfstate.q = ''; const s = document.getElementById('f-fsearch'); if (s) s.value = ''; }
+    // panels that are hidden are skipped when drawing, so setParams also redraws the one that opens
+    dash.setParams({view: v});
+  }
+  btns.forEach((b) => b.addEventListener('click', () => go(b.dataset.view)));
+  subs.forEach((b) => b.addEventListener('click', () => go(b.dataset.fview)));
+  paint(dash.params().view);
+})();
+
+/* ---------- loaders: BigQuery JSON into rows ---------- */
+['bounds', 'summary', 'detail', 'trend'].forEach((id) => {
+  dash.loader(id, {description: 'Reads the BigQuery result into rows.', fn: ({answer, read}) => read.bigquery(answer)});
+});
+
+/* ---------- calcs ---------- */
+dash.calc('kpi', {
+  title: 'Headline KPIs',
+  description: 'Totals for the selected period and the equal period before it, after the type, channel and test filters. Failed = sent minus delivered.',
+  inputs: ['summary', 'detail'],
+  fn: (summary, detail) => {
+    const p = dash.params();
+    const ok = (r) => (p.type === 'all' || r.type === p.type) && (p.channel === 'all' || r.channel === p.channel) && !(p.hidetest && String(r.is_test) === 'true');
+    const agg = (per) => {
+      const t = {period: per, sent: 0, delivered: 0, opened: 0, clicked: 0};
+      summary.filter((r) => r.period === per && ok(r)).forEach((r) => { t.sent += +r.sent || 0; t.delivered += +r.delivered || 0; t.opened += +r.opened || 0; t.clicked += +r.clicked || 0; });
+      t.failed = Math.max(t.sent - t.delivered, 0);
+      t.failure_rate = t.sent ? t.failed / t.sent : null;
+      t.delivery_rate = t.sent ? Math.min(t.delivered / t.sent, 1) : null;
+      t.open_rate = t.delivered ? t.opened / t.delivered : null;
+      t.ctr = t.delivered ? t.clicked / t.delivered : null;
+      return t;
+    };
+    const cur = agg('cur'), prev = agg('prev');
+    ['sent', 'delivered', 'failed', 'opened', 'clicked'].forEach((k) => { cur[k + '_chg'] = prev[k] ? (cur[k] - prev[k]) / prev[k] : null; });
+    ['failure_rate', 'delivery_rate', 'open_rate', 'ctr'].forEach((k) => { cur[k + '_chg'] = cur[k] != null && prev[k] != null ? cur[k] - prev[k] : null; });
+    const live = detail.filter((r) => ok(r) && (+r.sent || 0) > 0);
+    cur.journeys = new Set(live.filter((r) => r.type === 'Journey').map((r) => r.name)).size;
+    cur.broadcasts = new Set(live.filter((r) => r.type === 'Broadcast').map((r) => r.name)).size;
+    return [cur, prev];
+  },
+});
+
+dash.calc('by_channel', {
+  title: 'Channel health',
+  description: 'Sent, delivered, failed, opens and clicks per channel for the selected period, with the previous period failure rate.',
+  inputs: ['summary'],
+  fn: (summary) => {
+    const p = dash.params();
+    const order = ['SMS', 'WhatsApp', 'Email', 'Push', 'RCS'];
+    const ok = (r) => (p.type === 'all' || r.type === p.type) && !(p.hidetest && String(r.is_test) === 'true');
+    const m = new Map();
+    summary.filter(ok).forEach((r) => {
+      if (!m.has(r.channel)) m.set(r.channel, {channel: r.channel, sent: 0, delivered: 0, opened: 0, clicked: 0, p_sent: 0, p_delivered: 0});
+      const t = m.get(r.channel);
+      if (r.period === 'cur') { t.sent += +r.sent || 0; t.delivered += +r.delivered || 0; t.opened += +r.opened || 0; t.clicked += +r.clicked || 0; }
+      else { t.p_sent += +r.sent || 0; t.p_delivered += +r.delivered || 0; }
+    });
+    return [...m.values()].map((t) => {
+      const failed = Math.max(t.sent - t.delivered, 0), pf = Math.max(t.p_sent - t.p_delivered, 0);
+      const fr = t.sent ? failed / t.sent : null, pfr = t.p_sent ? pf / t.p_sent : null;
+      return {channel: t.channel, sent: t.sent, delivered: t.delivered, failed, failure_rate: fr,
+        delivery_rate: t.sent ? Math.min(t.delivered / t.sent, 1) : null,
+        opened: t.opened, open_rate: t.delivered ? t.opened / t.delivered : null,
+        clicked: t.clicked, ctr: t.delivered ? t.clicked / t.delivered : null,
+        prev_failure_rate: pfr, failure_rate_chg: fr != null && pfr != null ? fr - pfr : null};
+    }).sort((a, b) => (order.indexOf(a.channel) + 99 * (order.indexOf(a.channel) < 0)) - (order.indexOf(b.channel) + 99 * (order.indexOf(b.channel) < 0)));
+  },
+});
+
+dash.calc('events', {
+  title: 'Event counts',
+  description: 'Count of each WebEngage event (sent, delivered, failed, open or impression or read, click) per channel and in total, for the selected period and the one before it, after the type and test filters.',
+  inputs: ['summary'],
+  fn: (summary) => {
+    const p = dash.params();
+    const ok = (r) => (p.type === 'all' || r.type === p.type) && !(p.hidetest && String(r.is_test) === 'true');
+    const acc = new Map();
+    const add = (ch, per, r) => {
+      if (!acc.has(ch)) acc.set(ch, {cur: {sent: 0, delivered: 0, opened: 0, clicked: 0}, prev: {sent: 0, delivered: 0, opened: 0, clicked: 0}});
+      const t = acc.get(ch)[per];
+      t.sent += +r.sent || 0; t.delivered += +r.delivered || 0; t.opened += +r.opened || 0; t.clicked += +r.clicked || 0;
+    };
+    summary.filter(ok).forEach((r) => { const per = r.period === 'cur' ? 'cur' : 'prev'; add(r.channel, per, r); add('All', per, r); });
+    const out = [];
+    acc.forEach((v, ch) => {
+      ['cur', 'prev'].forEach((k) => { v[k].failed = Math.max(v[k].sent - v[k].delivered, 0); });
+      ['sent', 'delivered', 'failed', 'opened', 'clicked'].forEach((ev) => {
+        if (ev === 'opened' && ch === 'SMS') return;
+        const c = v.cur[ev], pr = v.prev[ev];
+        out.push({event: ev, channel: ch, count: c, prev_count: pr, change: pr ? (c - pr) / pr : null});
+      });
+    });
+    return out;
+  },
+});
+
+dash.calc('worst', {
+  title: 'Weakest channel',
+  description: 'The channel with the highest failure rate among channels with at least 100 sends in the period.',
+  inputs: ['by_channel'],
+  fn: (byChannel) => {
+    const c = (byChannel || []).filter((r) => r.sent >= 100 && r.failure_rate != null).sort((a, b) => b.failure_rate - a.failure_rate)[0];
+    return c ? [{channel: c.channel, failure_rate: c.failure_rate}] : [];
+  },
+});
+
+dash.calc('by_cat', {
+  title: 'Journeys by stage',
+  description: 'Journey sends grouped by the stage read from the journey name, after the channel and test filters.',
+  inputs: ['summary', 'detail'],
+  fn: (summary, detail) => {
+    const p = dash.params();
+    if (p.type === 'Broadcast') return [];
+    const ok = (r) => r.type === 'Journey' && (p.channel === 'all' || r.channel === p.channel) && !(p.hidetest && String(r.is_test) === 'true');
+    const m = new Map();
+    summary.filter((r) => r.period === 'cur' && ok(r)).forEach((r) => {
+      if (!m.has(r.category)) m.set(r.category, {category: r.category, sent: 0, delivered: 0, clicked: 0});
+      const t = m.get(r.category); t.sent += +r.sent || 0; t.delivered += +r.delivered || 0; t.clicked += +r.clicked || 0;
+    });
+    const names = d3.rollup(detail.filter((r) => ok(r) && (+r.sent || 0) > 0), (v) => new Set(v.map((r) => r.name)).size, (r) => r.category);
+    return [...m.values()].filter((t) => t.sent > 0).map((t) => {
+      const failed = Math.max(t.sent - t.delivered, 0);
+      return {category: t.category, journeys: names.get(t.category) || 0, sent: t.sent, delivered: t.delivered, failed, failure_rate: t.sent ? failed / t.sent : null, clicked: t.clicked};
+    }).sort((a, b) => (a.category === 'Not Defined') - (b.category === 'Not Defined') || b.sent - a.sent);
+  },
+});
+
+dash.calc('matrix', {
+  title: 'Failure rate by stage and channel',
+  description: 'Failed share of sends for each journey stage on each channel, after the test filter.',
+  inputs: ['summary'],
+  fn: (summary) => {
+    const p = dash.params();
+    if (p.type === 'Broadcast') return [];
+    const m = new Map();
+    summary.filter((r) => r.period === 'cur' && r.type === 'Journey' && !(p.hidetest && String(r.is_test) === 'true')).forEach((r) => {
+      const k = r.category + '|' + r.channel;
+      if (!m.has(k)) m.set(k, {category: r.category, channel: r.channel, sent: 0, delivered: 0});
+      const t = m.get(k); t.sent += +r.sent || 0; t.delivered += +r.delivered || 0;
+    });
+    return [...m.values()].filter((t) => t.sent > 0).map((t) => {
+      const failed = Math.max(t.sent - t.delivered, 0);
+      return {category: t.category, channel: t.channel, sent: t.sent, failed, failure_rate: failed / t.sent};
+    });
+  },
+});
+
+dash.calc('trend_c', {
+  title: 'Trend',
+  description: 'Sent, delivered and failed per day, week or month, after the type, channel and test filters.',
+  inputs: ['trend'],
+  fn: (trend) => {
+    const p = dash.params();
+    const ok = (r) => (p.type === 'all' || r.type === p.type) && (p.channel === 'all' || r.channel === p.channel) && !(p.hidetest && String(r.is_test) === 'true');
+    const m = new Map();
+    trend.filter(ok).forEach((r) => {
+      const k = String(r.bucket);
+      if (!m.has(k)) m.set(k, {bucket: k, sent: 0, delivered: 0});
+      const t = m.get(k); t.sent += +r.sent || 0; t.delivered += +r.delivered || 0;
+    });
+    return [...m.values()].sort((a, b) => a.bucket.localeCompare(b.bucket)).map((t) => {
+      const failed = Math.max(t.sent - t.delivered, 0);
+      return {bucket: t.bucket, sent: t.sent, delivered: Math.min(t.delivered, t.sent), failed, failure_rate: t.sent ? failed / t.sent : null};
+    });
+  },
+});
+
+dash.calc('table', {
+  title: 'Journey and broadcast ledger',
+  description: 'One row per journey or broadcast and channel for the selected period, after the type, channel, stage and test filters.',
+  inputs: ['detail'],
+  fn: (detail) => {
+    const p = dash.params();
+    return detail.filter((r) => (p.type === 'all' || r.type === p.type) && (p.channel === 'all' || r.channel === p.channel) && (!p.cat || r.category === p.cat) && !(p.hidetest && String(r.is_test) === 'true'))
+      .map((r) => {
+        const sent = +r.sent || 0, delivered = +r.delivered || 0, failed = Math.max(sent - delivered, 0);
+        return {key: r.type + ' | ' + r.name + ' | ' + r.channel, type: r.type, category: r.category, name: r.name, channel: r.channel,
+          funnel: r.funnel || '', fstage: r.fstage || '', ftag_by: r.ftag_by || '',
+          sent, delivered, failed, failure_rate: sent ? failed / sent : null,
+          opened: +r.opened || 0, clicked: +r.clicked || 0, first_date: String(r.first_date), last_date: String(r.last_date)};
+      })
+      .sort((a, b) => b.sent - a.sent);
+  },
+});
+
+/* ---------- shared helpers ---------- */
+window.WX = (() => {
+  const pd = d3.utcParse('%Y-%m-%d'), fd = d3.utcFormat('%Y-%m-%d'), nice = d3.utcFormat('%-d %b %Y'), niceShort = d3.utcFormat('%-d %b');
+  const int = (v) => (v == null || isNaN(v)) ? '—' : Math.round(v).toLocaleString('en-IN');
+  const pct = (v) => (v == null || isNaN(v)) ? '—' : d3.format('.1%')(v);
+  const compact = (v) => {
+    if (v == null || isNaN(v)) return '—';
+    const a = Math.abs(v);
+    if (a >= 1e7) return (v / 1e7).toFixed(a >= 1e8 ? 1 : 2).replace(/\.?0+$/, '') + ' Cr';
+    if (a >= 1e5) return (v / 1e5).toFixed(a >= 1e6 ? 1 : 2).replace(/\.?0+$/, '') + ' L';
+    if (a >= 1e3) return (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+    return String(Math.round(v));
+  };
+  const chColor = {SMS: 'var(--c-sms)', WhatsApp: 'var(--c-wa)', Email: 'var(--c-email)', Push: 'var(--c-push)', RCS: 'var(--c-rcs)'};
+  const DEF = {start: '2026-07-04', end: '2026-07-10'};
+  function presets(min, max) {
+    const M = pd(max), m = pd(min), day = d3.utcDay, clamp = (d) => (d < m ? m : d);
+    const mf = d3.utcMonth.floor(M);
+    const r = {
+      latest: [M, M], l7: [clamp(day.offset(M, -6)), M], week: [clamp(d3.utcMonday.floor(M)), M], month: [clamp(mf), M],
+      lmonth: [clamp(d3.utcMonth.offset(mf, -1)), clamp(day.offset(mf, -1))], l30: [clamp(day.offset(M, -29)), M],
+      l90: [clamp(day.offset(M, -89)), M], all: [m, M],
+    };
+    Object.keys(r).forEach((k) => { r[k] = r[k].map(fd); });
+    return r;
+  }
+  const span = (s, e) => Math.round((pd(e) - pd(s)) / 864e5) + 1;
+  const autoGrain = (days) => (days <= 45 ? 'DAY' : days <= 200 ? 'WEEK(MONDAY)' : 'MONTH');
+  function bounds() { const b = dash.data('bounds'); return b.status === 'ok' && b.data[0] ? {min: String(b.data[0].min_date), max: String(b.data[0].max_date)} : null; }
+  function setRange(s, e, keepGrain, preset) {
+    const days = span(s, e), g = dash.params().grain;
+    let grain = keepGrain ? g : autoGrain(days);
+    if (grain === 'DAY' && days > 180) grain = 'WEEK(MONDAY)';
+    dash.setParams({start: s, end: e, grain, cat: '', preset: preset || ''});
+  }
+  function chip(v, kind, goodWhenUp, label) {
+    if (v == null || isNaN(v)) return {text: 'No earlier data', cls: 'flat'};
+    const txt = kind === 'pp' ? (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + ' pp' : (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + '%';
+    const flat = Math.abs(v) < (kind === 'pp' ? 0.0005 : 0.005);
+    return {text: txt + (label ? ' ' + label : ''), cls: flat ? 'flat' : ((v > 0) === goodWhenUp ? 'good' : 'bad')};
+  }
+  return {pd, fd, nice, niceShort, int, pct, compact, chColor, DEF, presets, span, bounds, setRange, chip, autoGrain};
+})();
+window.WXstate = {sort: {key: 'sent', dir: -1}, shown: 50, q: '', funnel: ''};
+
+/* ---------- controls (listen + set attributes only) ---------- */
+document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+  const bd = WX.bounds(); if (!bd) return;
+  const r = WX.presets(bd.min, bd.max)[b.dataset.preset]; WX.setRange(r[0], r[1], false, b.dataset.preset);
+}));
+document.querySelectorAll('[data-grain]').forEach((b) => b.addEventListener('click', () => {
+  if (!b.disabled) dash.setParams({grain: b.dataset.grain});
+}));
+document.querySelectorAll('[data-type]').forEach((b) => b.addEventListener('click', () => dash.setParams({type: b.dataset.type, cat: ''})));
+document.querySelectorAll('[data-channel]').forEach((b) => b.addEventListener('click', () => dash.setParams({channel: b.dataset.channel})));
+document.querySelectorAll('#f-hidetest').forEach((c) => c.addEventListener('change', () => dash.setParams({hidetest: c.checked})));
+function wxDateChange() {
+  const s = document.getElementById('f-start'), e = document.getElementById('f-end');
+  if (!s || !e) return;
+  if (!(s.value && s.validity.valid && e.value && e.validity.valid)) return;
+  if (s.value > e.value) return;
+  const p = dash.params(); if (s.value === p.start && e.value === p.end) return;
+  WX.setRange(s.value, e.value, true);
+}
+document.querySelectorAll('#f-start, #f-end').forEach((el) => {
+  el.addEventListener('change', wxDateChange);
+  el.addEventListener('blur', () => { const p = dash.params(); el.value = el.id === 'f-start' ? p.start : p.end; });
+});
+document.querySelectorAll('#f-search').forEach((el) => el.addEventListener('input', () => {
+  WXstate.q = el.value.trim().toLowerCase(); WXstate.shown = 50; dash.draw('rows'); dash.draw('rowcount');
+}));
+document.querySelectorAll('#f-more').forEach((b) => b.addEventListener('click', () => { WXstate.shown += 50; dash.draw('rows'); dash.draw('rowcount'); }));
+document.querySelectorAll('.wx-t th[data-sort]').forEach((th) => th.addEventListener('click', () => {
+  const k = th.dataset.sort, s = WXstate.sort;
+  if (s.key === k) s.dir *= -1; else { s.key = k; s.dir = ['name', 'type', 'category', 'channel'].includes(k) ? 1 : -1; }
+  document.querySelectorAll('.wx-t th[data-sort]').forEach((h) => h.setAttribute('aria-sort', h.dataset.sort === s.key ? (s.dir < 0 ? 'descending' : 'ascending') : 'none'));
+  dash.draw('rows');
+}));
+document.querySelectorAll('.wx-t th[data-sort="sent"]').forEach((h) => h.setAttribute('aria-sort', 'descending'));
+
+dash.onData(() => {
+  const p = dash.params(), bd = WX.bounds();
+  const pr = bd ? WX.presets(bd.min, bd.max) : null;
+  /* a chosen preset (All time, Last 7 days...) is kept by name, so it is worked out again from the latest data on every visit */
+  if (pr && p.preset && pr[p.preset] && (pr[p.preset][0] !== p.start || pr[p.preset][1] !== p.end)) {
+    WX.setRange(pr[p.preset][0], pr[p.preset][1], true, p.preset); return;
+  }
+  document.querySelectorAll('[data-preset]').forEach((b) => {
+    b.disabled = !pr;
+    const r = pr && pr[b.dataset.preset];
+    b.classList.toggle('on', !!r && r[0] === p.start && r[1] === p.end);
+    b.setAttribute('aria-pressed', String(!!r && r[0] === p.start && r[1] === p.end));
+  });
+  const days = WX.span(p.start, p.end);
+  document.querySelectorAll('[data-grain]').forEach((b) => {
+    b.classList.toggle('on', b.dataset.grain === p.grain);
+    b.disabled = b.dataset.grain === 'DAY' && days > 180;
+  });
+  document.querySelectorAll('[data-type]').forEach((b) => b.classList.toggle('on', b.dataset.type === p.type));
+  document.querySelectorAll('[data-channel]').forEach((b) => b.classList.toggle('on', b.dataset.channel === p.channel));
+  document.querySelectorAll('#f-hidetest').forEach((c) => { c.checked = !!p.hidetest; });
+  document.querySelectorAll('#f-start, #f-end').forEach((el) => {
+    if (bd) { el.min = bd.min; el.max = bd.max; }
+    if (document.activeElement !== el) el.value = el.id === 'f-start' ? p.start : p.end;
+  });
+  document.querySelectorAll('#stages').forEach((s) => { s.hidden = p.type === 'Broadcast'; });
+  const w = dash.data('worst');
+  document.querySelectorAll('#worstwrap').forEach((s) => { s.hidden = !(w.status === 'ok' && w.data && w.data[0]); });
+});
+
+/* ---------- drawings ---------- */
+const wxStatus = (id) => dash.data(id).status;
+function wxSettle(el, ids) {
+  const st = ids.map(wxStatus);
+  if (!st.includes('loading')) el.classList.remove('dash-skeleton');
+  return st.every((s) => s === 'ok');
+}
+function wxKpi(field, fmt) {
+  return (el) => {
+    const k = dash.data('kpi');
+    if (k.status !== 'ok' || !k.data || !k.data[0]) { el.textContent = '—'; if (k.status !== 'loading') el.classList.remove('dash-skeleton'); return; }
+    el.classList.remove('dash-skeleton');
+    el.textContent = fmt(k.data[0][field]);
+  };
+}
+dash.draw('t-sent', wxKpi('sent', WX.int));
+dash.draw('t-deliv', wxKpi('delivered', WX.int));
+dash.draw('t-failed', wxKpi('failed', WX.int));
+dash.draw('t-rate', wxKpi('failure_rate', WX.pct));
+dash.draw('t-worst', (el) => { const w = dash.data('worst'); el.textContent = w.status === 'ok' && w.data && w.data[0] ? w.data[0].channel : '—'; });
+dash.draw('t-worst-rate', (el) => { const w = dash.data('worst'); el.textContent = w.status === 'ok' && w.data && w.data[0] ? WX.pct(w.data[0].failure_rate) : '—'; });
+dash.draw('rangelabel', (el) => {
+  const p = dash.params(); if (!p.start) { el.textContent = '—'; return; }
+  const d = WX.span(p.start, p.end);
+  el.textContent = (p.start === p.end ? WX.nice(WX.pd(p.start)) : WX.niceShort(WX.pd(p.start)) + ' – ' + WX.nice(WX.pd(p.end))) + ' · ' + d + (d === 1 ? ' day' : ' days');
+});
+dash.draw('prevlabel', (el) => {
+  if (!dash.params().start) { el.textContent = '—'; return; }
+  const p = dash.params(), d = WX.span(p.start, p.end), s = d3.utcDay.offset(WX.pd(p.start), -d), e = d3.utcDay.offset(WX.pd(p.start), -1);
+  el.textContent = d === 1 ? WX.nice(s) : WX.niceShort(s) + ' – ' + WX.nice(e);
+});
+dash.draw('asof', (el) => { const bd = WX.bounds(); el.textContent = bd ? WX.nice(WX.pd(bd.max)) : '—'; });
+
+dash.draw('k-sent', wxKpi('sent', WX.int));
+dash.draw('k-delivered', wxKpi('delivered', WX.int));
+dash.draw('k-failed', wxKpi('failed', WX.int));
+dash.draw('k-failure_rate', wxKpi('failure_rate', WX.pct));
+dash.draw('k-delivery_rate', wxKpi('delivery_rate', WX.pct));
+dash.draw('k-opened', wxKpi('opened', WX.int));
+dash.draw('k-clicked', wxKpi('clicked', WX.int));
+dash.draw('k-j', wxKpi('journeys', WX.int));
+dash.draw('k-b', wxKpi('broadcasts', WX.int));
+function wxDelta(field, kind, goodUp) {
+  return (el) => {
+    const k = dash.data('kpi');
+    el.replaceChildren();
+    if (k.status !== 'ok' || !k.data || !k.data[0]) { el.textContent = '—'; return; }
+    const c = WX.chip(k.data[0][field], kind, goodUp);
+    const s = document.createElement('span'); s.className = 'wx-chip ' + c.cls; s.textContent = c.text;
+    if (c.text !== 'No earlier data') { s.setAttribute('data-source', 'kpi'); s.setAttribute('data-field', field); s.setAttribute('data-where', 'period=cur'); }
+    el.append(s, document.createTextNode(c.cls === 'flat' && c.text === 'No earlier data' ? '' : ' vs previous'));
+  };
+}
+dash.draw('d-sent', wxDelta('sent_chg', 'rel', true));
+dash.draw('d-delivered', wxDelta('delivered_chg', 'rel', true));
+dash.draw('d-failed', wxDelta('failed_chg', 'rel', false));
+dash.draw('d-failure_rate', wxDelta('failure_rate_chg', 'pp', false));
+dash.draw('d-delivery_rate', wxDelta('delivery_rate_chg', 'pp', true));
+function wxRateSub(field, words) {
+  return (el) => {
+    const k = dash.data('kpi'); el.replaceChildren();
+    if (k.status !== 'ok' || !k.data || !k.data[0]) { el.textContent = '—'; return; }
+    const b = document.createElement('b'); b.setAttribute('data-source', 'kpi'); b.setAttribute('data-field', field); b.setAttribute('data-where', 'period=cur');
+    b.textContent = WX.pct(k.data[0][field]); el.append(b, document.createTextNode(words));
+  };
+}
+dash.draw('d-opened', wxRateSub('open_rate', ' of delivered'));
+dash.draw('d-clicked', wxRateSub('ctr', ' click rate on delivered'));
+
+/* Channel cards */
+dash.draw('channels', (el) => {
+  const d = dash.data('by_channel');
+  if (d.status !== 'ok') { el.replaceChildren(); const e = document.createElement('div'); e.className = 'wx-empty' + (d.status === 'error' ? ' wx-err' : ''); e.textContent = d.status === 'error' ? 'Channel numbers failed to load.' : d.status === 'loading' ? 'Loading channels…' : '—'; el.append(e); return; }
+  const p = dash.params(), rows = d.data.filter((r) => r.sent > 0 || r.delivered > 0);
+  if (!rows.length) { el.replaceChildren(); const e = document.createElement('div'); e.className = 'wx-empty'; e.textContent = 'No sends in this period.'; el.append(e); return; }
+  el.querySelectorAll('.wx-empty').forEach((n) => n.remove());
+  const card = d3.select(el).selectAll('div.wx-card').data(rows, (r) => r.channel).join((enter) => {
+    const c = enter.append('div').attr('class', 'wx-card').attr('tabindex', 0).attr('role', 'button');
+    const top = c.append('div').attr('class', 'top');
+    const h = top.append('h3'); h.append('i').attr('class', 'wx-dot'); h.append('span').attr('class', 'cn');
+    const svg = top.append('svg').attr('class', 'wx-ring').attr('width', 64).attr('height', 64).attr('viewBox', '0 0 64 64').attr('role', 'img');
+    svg.append('circle').attr('cx', 32).attr('cy', 32).attr('r', 26).attr('fill', 'none').attr('stroke', '#C7A9A3').attr('stroke-width', 7);
+    svg.append('circle').attr('class', 'arc').attr('cx', 32).attr('cy', 32).attr('r', 26).attr('fill', 'none').attr('stroke', '#C0392B').attr('stroke-width', 7).attr('stroke-linecap', 'round').attr('transform', 'rotate(-90 32 32)');
+    svg.append('text').attr('class', 'pct').attr('x', 32).attr('y', 32).attr('text-anchor', 'middle').attr('font-size', 12.5).attr('fill', '#2B1F20');
+    svg.append('text').attr('x', 32).attr('y', 44).attr('text-anchor', 'middle').attr('font-size', 7.5).attr('fill', '#8B7774').text('FAILED');
+    const dl = c.append('dl').attr('class', 'wx-rows');
+    [['Sent', 'sent', ''], ['Delivered', 'delivered', ''], ['Failed', 'failed', 'f'], ['Opened / read', 'opened', ''], ['Clicked', 'clicked', '']].forEach(([lab, f, cls]) => {
+      dl.append('dt').text(lab); dl.append('dd').attr('class', cls).attr('data-f', f).attr('data-field', f);
+    });
+    const bar = c.append('div').attr('class', 'wx-bar'); bar.append('i').attr('class', 'bd').style('background', '#C7A9A3'); bar.append('i').attr('class', 'bf').style('background', '#C0392B');
+    const foot = c.append('div').attr('class', 'foot'); foot.append('span').attr('class', 'rates'); foot.append('span').attr('class', 'chg');
+    return c;
+  });
+  card.style('--cc', (r) => WX.chColor[r.channel] || 'var(--taupe)')
+    .attr('data-source', 'by_channel').attr('data-where', (r) => 'channel=' + encodeURIComponent(r.channel))
+    .classed('on', (r) => p.channel === r.channel).classed('dim', (r) => p.channel !== 'all' && p.channel !== r.channel)
+    .attr('aria-pressed', (r) => String(p.channel === r.channel))
+    .on('click', (ev, r) => dash.setParams({channel: p.channel === r.channel ? 'all' : r.channel}))
+    .on('keydown', (ev, r) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); dash.setParams({channel: p.channel === r.channel ? 'all' : r.channel}); } });
+  card.select('.cn').text((r) => r.channel);
+  card.selectAll('dd').attr('data-source', 'by_channel').attr('data-where', function () { return 'channel=' + encodeURIComponent(d3.select(this.closest('.wx-card')).datum().channel); });
+  const C = 2 * Math.PI * 26;
+  card.select('.wx-ring').attr('aria-label', (r) => r.channel + ' failure rate ' + WX.pct(r.failure_rate));
+  card.select('.arc').attr('stroke-dasharray', (r) => `${Math.max(0, (r.failure_rate || 0) * C)} ${C}`);
+  card.select('.pct').text((r) => r.failure_rate == null ? '—' : d3.format('.0%')(r.failure_rate));
+  card.selectAll('dd').text(function (r) { const f = this.getAttribute('data-f'); return f === 'opened' && r.channel === 'SMS' ? 'n/a' : WX.int(r[f]); });
+  card.select('.bd').style('width', (r) => (r.sent ? Math.min(r.delivered / r.sent, 1) * 100 : 0) + '%');
+  card.select('.bf').style('width', (r) => (r.sent ? (r.failed / r.sent) * 100 : 0) + '%');
+  card.select('.rates').text((r) => 'Delivered ' + WX.pct(r.delivery_rate) + ' · CTR ' + WX.pct(r.ctr));
+  card.select('.chg').each(function (r) {
+    const c = WX.chip(r.failure_rate_chg, 'pp', false);
+    d3.select(this).selectAll('span').data([c]).join('span').attr('class', (x) => 'wx-chip ' + x.cls).text((x) => x.text === 'No earlier data' ? 'new' : x.text + ' fail rate');
+  });
+});
+
+dash.draw('eventboard', (el) => {
+  const d = dash.data('events');
+  const msg = (t, err) => { el.replaceChildren(); const e = document.createElement('div'); e.className = 'wx-empty' + (err ? ' wx-err' : ''); e.textContent = t; el.append(e); };
+  if (d.status === 'error') return msg('Event counts failed to load.', true);
+  if (d.status !== 'ok') return msg(d.status === 'loading' ? 'Loading event counts…' : '—');
+  if (!d.data.length) return msg('No events in this period.');
+  const p = dash.params();
+  const order = ['SMS', 'WhatsApp', 'Email', 'Push', 'RCS'];
+  const present = new Set(d.data.map((r) => r.channel));
+  const chans = ['All'].concat(order.filter((c) => present.has(c)), [...present].filter((c) => c !== 'All' && !order.includes(c)));
+  const look = new Map(d.data.map((r) => [r.event + '|' + r.channel, r]));
+  const openWord = {Email: 'Opens', Push: 'Impressions', WhatsApp: 'Reads', RCS: 'Reads', All: 'All opens, impressions and reads'};
+  const events = [
+    {id: 'sent', label: 'Sent', note: 'Messages sent', icon: '↗', color: '#7A5754', goodUp: true},
+    {id: 'delivered', label: 'Delivered', note: 'Reached the device or inbox', icon: '✓', color: '#1B7A3E', goodUp: true},
+    {id: 'failed', label: 'Failed', note: 'Sent minus delivered', icon: '!', color: '#B3261E', goodUp: false},
+    {id: 'opened', label: 'Open / Impression / Read', note: 'Email opens, push impressions, WhatsApp and RCS reads', icon: '◉', color: '#0D4F8B', goodUp: true},
+    {id: 'clicked', label: 'Click', note: 'Unique clicks', icon: '➚', color: '#A05A64', goodUp: true},
+  ];
+  el.replaceChildren();
+  const t = document.createElement('table'); t.className = 'wx-ev';
+  const hr = t.createTHead().insertRow();
+  const h0 = document.createElement('th'); h0.style.textAlign = 'left'; h0.textContent = 'Event'; hr.append(h0);
+  chans.forEach((c) => {
+    const th = document.createElement('th');
+    if (c === 'All') { th.className = 'all'; th.textContent = 'All channels'; }
+    else { const dot = document.createElement('i'); dot.className = 'wx-dot'; dot.style.setProperty('--cc', WX.chColor[c] || 'var(--taupe)'); th.append(dot, document.createTextNode(c)); }
+    hr.append(th);
+  });
+  const tb = t.createTBody();
+  events.forEach((ev) => {
+    const tr = tb.insertRow(); if (ev.id === 'failed') tr.className = 'fail';
+    const th = document.createElement('th');
+    const ic = document.createElement('span'); ic.className = 'ic'; ic.style.background = ev.color; ic.textContent = ev.icon;
+    const sm = document.createElement('small'); sm.textContent = ev.note;
+    th.append(ic, document.createTextNode(ev.label), sm); tr.append(th);
+    chans.forEach((c) => {
+      const td = tr.insertCell();
+      if (c === 'All') td.classList.add('all');
+      if (p.channel === c) { td.classList.add('sel'); td.style.setProperty('--cc', WX.chColor[c] || 'var(--taupe)'); }
+      const r = look.get(ev.id + '|' + c);
+      const n = document.createElement('span'); n.className = 'n';
+      if (!r) { td.classList.add('na'); n.textContent = c === 'SMS' && ev.id === 'opened' ? 'n/a' : '—'; td.append(n); return; }
+      const where = 'event=' + ev.id + '&channel=' + encodeURIComponent(c);
+      n.setAttribute('data-source', 'events'); n.setAttribute('data-field', 'count'); n.setAttribute('data-where', where);
+      n.textContent = WX.int(r.count); td.append(n);
+      if (ev.id === 'opened') { const k = document.createElement('span'); k.className = 'k'; k.textContent = openWord[c] || 'Opens'; td.append(k); }
+      const c2 = WX.chip(r.change, 'rel', ev.goodUp);
+      const chip = document.createElement('span'); chip.className = 'wx-chip ' + c2.cls;
+      chip.textContent = c2.text === 'No earlier data' ? 'new' : c2.text;
+      if (c2.text !== 'No earlier data') { chip.setAttribute('data-source', 'events'); chip.setAttribute('data-field', 'change'); chip.setAttribute('data-where', where); }
+      chip.title = 'Previous period: ' + WX.int(r.prev_count);
+      chip.style.display = 'inline-block'; td.append(chip);
+    });
+  });
+  el.append(t);
+});
+
+dash.draw('trendnote', (el) => {
+  const p = dash.params();
+  el.textContent = ({DAY: 'Daily', 'WEEK(MONDAY)': 'Weekly (weeks start Monday)', MONTH: 'Monthly'})[p.grain] + (p.channel !== 'all' ? ' · ' + p.channel : '') + (p.type !== 'all' ? ' · ' + p.type + 's' : '');
+});
+
+/* Trend chart */
+dash.draw('trendchart', (el) => {
+  const d = dash.data('trend_c');
+  const msg = (t, err) => { el.replaceChildren(); const e = document.createElement('div'); e.className = 'wx-empty' + (err ? ' wx-err' : ''); e.textContent = t; el.append(e); };
+  if (d.status === 'error') return msg('The trend failed to load.', true);
+  if (d.status !== 'ok') return msg(d.status === 'loading' ? 'Loading trend…' : '—');
+  const rows = d.data;
+  if (!rows.length) return msg('No sends in this period.');
+  const p = dash.params();
+  const W = Math.max(280, el.clientWidth), H = W < 520 ? 250 : 300, m = {t: 12, r: 46, b: 30, l: 58};
+  el.replaceChildren();
+  const fmtX = p.grain === 'MONTH' ? d3.utcFormat('%b %y') : d3.utcFormat('%-d %b');
+  const x = d3.scaleBand().domain(rows.map((r) => r.bucket)).range([m.l, W - m.r]).padding(rows.length > 60 ? 0.12 : 0.28);
+  const y = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.sent) || 1]).nice().range([H - m.b, m.t]);
+  const yr = d3.scaleLinear().domain([0, Math.max(0.1, d3.max(rows, (r) => r.failure_rate || 0))]).nice().range([H - m.b, m.t]);
+  const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img')
+    .attr('aria-label', 'Delivered and failed messages per period with the failure rate line');
+  svg.append('g').attr('class', 'wx-grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(''));
+  svg.append('g').attr('class', 'wx-axis').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(WX.compact).tickSizeOuter(0));
+  svg.append('g').attr('class', 'wx-axis').attr('transform', `translate(${W - m.r},0)`).call(d3.axisRight(yr).ticks(5).tickFormat(d3.format('.0%')).tickSizeOuter(0));
+  const maxTicks = Math.max(2, Math.floor((W - m.l - m.r) / 64));
+  const step = Math.ceil(rows.length / maxTicks);
+  svg.append('g').attr('class', 'wx-axis').attr('transform', `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).tickValues(x.domain().filter((_, i) => i % step === 0)).tickFormat((v) => fmtX(WX.pd(v))).tickSizeOuter(0));
+  const g = svg.append('g');
+  g.selectAll('rect.dv').data(rows).join('rect').attr('class', 'dv').attr('x', (r) => x(r.bucket)).attr('width', x.bandwidth())
+    .attr('y', (r) => y(r.delivered)).attr('height', (r) => y(0) - y(r.delivered)).attr('rx', Math.min(3, x.bandwidth() / 3)).attr('fill', '#C7A9A3');
+  g.selectAll('rect.fl').data(rows).join('rect').attr('class', 'fl').attr('x', (r) => x(r.bucket)).attr('width', x.bandwidth())
+    .attr('y', (r) => y(r.delivered + r.failed)).attr('height', (r) => y(r.delivered) - y(r.delivered + r.failed)).attr('rx', Math.min(3, x.bandwidth() / 3)).attr('fill', '#C0392B');
+  const line = d3.line().x((r) => x(r.bucket) + x.bandwidth() / 2).y((r) => yr(r.failure_rate || 0));
+  g.append('path').datum(rows).attr('d', line).attr('fill', 'none').attr('stroke', '#2B1F20').attr('stroke-width', 1.8);
+  g.selectAll('circle').data(rows).join('circle').attr('cx', (r) => x(r.bucket) + x.bandwidth() / 2).attr('cy', (r) => yr(r.failure_rate || 0))
+    .attr('r', rows.length > 60 ? 0 : 3).attr('fill', '#FFFCFA').attr('stroke', '#2B1F20').attr('stroke-width', 1.5);
+  const last = rows[rows.length - 1];
+  g.append('circle').attr('cx', x(last.bucket) + x.bandwidth() / 2).attr('cy', yr(last.failure_rate || 0)).attr('r', 4.5).attr('fill', '#2B1F20');
+  const tip = document.createElement('div'); tip.className = 'wx-tip'; tip.hidden = true; el.append(tip);
+  const hl = g.append('rect').attr('fill', 'rgba(122,87,84,.08)').attr('y', m.t).attr('height', H - m.t - m.b).attr('visibility', 'hidden');
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+    .on('pointermove', (ev) => {
+      const [mx] = d3.pointer(ev); const i = Math.max(0, Math.min(rows.length - 1, Math.floor((mx - m.l) / x.step())));
+      const r = rows[i];
+      hl.attr('visibility', 'visible').attr('x', x(r.bucket) - x.step() * x.paddingInner() / 2).attr('width', x.step());
+      const label = p.grain === 'MONTH' ? d3.utcFormat('%B %Y')(WX.pd(r.bucket)) : p.grain === 'DAY' ? WX.nice(WX.pd(r.bucket)) : 'Week of ' + WX.nice(WX.pd(r.bucket));
+      tip.replaceChildren();
+      [[label, ''], ['Sent', WX.int(r.sent)], ['Delivered', WX.int(r.delivered)], ['Failed', WX.int(r.failed)], ['Failure rate', WX.pct(r.failure_rate)]].forEach(([a, b], j) => {
+        const line = document.createElement('div');
+        if (j === 0) { const bb = document.createElement('b'); bb.textContent = a; line.append(bb); } else line.textContent = a + ': ' + b;
+        tip.append(line);
+      });
+      tip.hidden = false;
+      const cx = x(r.bucket) + x.bandwidth() / 2, scale = el.clientWidth / W;
+      const left = Math.min(Math.max(cx * scale + 12, 0), el.clientWidth - tip.offsetWidth - 4);
+      tip.style.left = (cx * scale + 12 + tip.offsetWidth > el.clientWidth ? cx * scale - tip.offsetWidth - 12 : left) + 'px';
+      tip.style.top = '8px';
+    })
+    .on('pointerleave', () => { tip.hidden = true; hl.attr('visibility', 'hidden'); });
+});
+
+/* Journey stages */
+dash.draw('cats', (el) => {
+  const d = dash.data('by_cat');
+  const msg = (t, err) => { el.replaceChildren(); const e = document.createElement('div'); e.className = 'wx-empty' + (err ? ' wx-err' : ''); e.textContent = t; el.append(e); };
+  if (d.status === 'error') return msg('Journey stages failed to load.', true);
+  if (d.status !== 'ok') return msg(d.status === 'loading' ? 'Loading stages…' : '—');
+  if (!d.data.length) return msg('No journey sends in this period.');
+  el.querySelectorAll('.wx-empty').forEach((n) => n.remove());
+  const p = dash.params(), max = d3.max(d.data, (r) => r.sent) || 1;
+  const row = d3.select(el).selectAll('div.wx-cat').data(d.data, (r) => r.category).join((enter) => {
+    const c = enter.append('div').attr('class', 'wx-cat').attr('tabindex', 0).attr('role', 'button');
+    const nm = c.append('div').attr('class', 'nm'); nm.append('span').attr('class', 'cn'); nm.append('small');
+    const bar = c.append('div').attr('class', 'bar'); bar.append('i').attr('class', 'bd').style('background', '#C7A9A3'); bar.append('i').attr('class', 'bf').style('background', '#C0392B');
+    const num = c.append('div').attr('class', 'num'); const s1 = num.append('span'); s1.append('span').attr('class', 'sv').attr('data-field', 'sent'); s1.append('span').text(' sent'); const em = num.append('em'); em.append('span').attr('class', 'fv').attr('data-field', 'failure_rate'); em.append('span').text(' failed');
+    return c;
+  });
+  row.order();
+  row.attr('data-source', 'by_cat').attr('data-where', (r) => 'category=' + encodeURIComponent(r.category))
+    .classed('nd', (r) => r.category === 'Not Defined').classed('on', (r) => p.cat === r.category)
+    .attr('aria-pressed', (r) => String(p.cat === r.category))
+    .on('click', (ev, r) => { dash.setParams({cat: p.cat === r.category ? '' : r.category}); })
+    .on('keydown', (ev, r) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); dash.setParams({cat: p.cat === r.category ? '' : r.category}); } });
+  row.select('.cn').text((r) => r.category);
+  row.select('small').text((r) => r.journeys + (r.journeys === 1 ? ' journey' : ' journeys'));
+  row.select('.bd').style('width', (r) => (Math.min(r.delivered, r.sent) / max) * 100 + '%');
+  row.select('.bf').style('width', (r) => (r.failed / max) * 100 + '%');
+  row.selectAll('.sv, .fv').attr('data-source', 'by_cat').attr('data-where', function () { return 'category=' + encodeURIComponent(d3.select(this.closest('.wx-cat')).datum().category); });
+  row.select('.sv').text((r) => WX.int(r.sent));
+  row.select('.fv').text((r) => WX.pct(r.failure_rate));
+  row.select('em').style('color', (r) => (r.failure_rate || 0) >= 0.3 ? '#B3261E' : '#8B7774');
+});
+
+/* Heatmap */
+dash.draw('matrix', (el) => {
+  const d = dash.data('matrix');
+  const msg = (t, err) => { el.replaceChildren(); const e = document.createElement('div'); e.className = 'wx-empty' + (err ? ' wx-err' : ''); e.textContent = t; el.append(e); };
+  if (d.status === 'error') return msg('The heatmap failed to load.', true);
+  if (d.status !== 'ok') return msg(d.status === 'loading' ? 'Loading…' : '—');
+  if (!d.data.length) return msg('No journey sends in this period.');
+  const order = ['SMS', 'WhatsApp', 'Email', 'Push', 'RCS'];
+  const chans = order.filter((c) => d.data.some((r) => r.channel === c)).concat([...new Set(d.data.map((r) => r.channel))].filter((c) => !order.includes(c)));
+  const cats = [...d3.rollup(d.data, (v) => d3.sum(v, (r) => r.sent), (r) => r.category)].sort((a, b) => (a[0] === 'Not Defined') - (b[0] === 'Not Defined') || b[1] - a[1]).map((x) => x[0]);
+  const look = new Map(d.data.map((r) => [r.category + '|' + r.channel, r]));
+  const col = d3.scaleSequential().domain([0, 0.6]).clamp(true).interpolator(d3.interpolateRgbBasis(['#F3E9E4', '#F2C6BE', '#D9675A', '#9E1F15']));
+  el.replaceChildren();
+  const t = document.createElement('table'); t.className = 'wx-heat';
+  const hr = t.createTHead().insertRow(); const h0 = document.createElement('th'); hr.append(h0);
+  chans.forEach((c) => { const th = document.createElement('th'); th.textContent = c; hr.append(th); });
+  const tb = t.createTBody();
+  cats.forEach((cat) => {
+    const tr = tb.insertRow(); const th = document.createElement('th'); th.className = 'r'; th.textContent = cat; tr.append(th);
+    chans.forEach((c) => {
+      const r = look.get(cat + '|' + c); const td = tr.insertCell();
+      if (!r) { td.className = 'na'; td.textContent = '·'; return; }
+      td.setAttribute('data-source', 'matrix'); td.setAttribute('data-field', 'failure_rate');
+      td.setAttribute('data-where', 'category=' + encodeURIComponent(cat) + '&channel=' + encodeURIComponent(c));
+      td.style.background = col(r.failure_rate); td.style.color = r.failure_rate > 0.3 ? '#FFF8F0' : '#2B1F20';
+      td.textContent = d3.format('.0%')(r.failure_rate);
+      td.title = cat + ' · ' + c + ': ' + WX.int(r.failed) + ' failed of ' + WX.int(r.sent);
+    });
+  });
+  el.append(t);
+});
+
+/* Top failures */
+dash.draw('topfail', (el) => {
+  const d = dash.data('table');
+  const msg = (t, err) => { el.replaceChildren(); const e = document.createElement('div'); e.className = 'wx-empty' + (err ? ' wx-err' : ''); e.textContent = t; el.append(e); };
+  if (d.status === 'error') return msg('This list failed to load.', true);
+  if (d.status !== 'ok') return msg(d.status === 'loading' ? 'Loading…' : '—');
+  const rows = d.data.filter((r) => r.failed > 0).sort((a, b) => b.failed - a.failed).slice(0, 8);
+  if (!rows.length) return msg('Nothing failed in this view.');
+  el.querySelectorAll('.wx-empty').forEach((n) => n.remove());
+  const max = rows[0].failed;
+  const r = d3.select(el).selectAll('div.wx-toprow').data(rows, (x) => x.key).join((enter) => {
+    const c = enter.append('div').attr('class', 'wx-toprow');
+    const n = c.append('div').attr('class', 'n'); n.append('span').attr('class', 'nn'); n.append('small');
+    const v = c.append('div').attr('class', 'v'); v.append('span').attr('class', 'fc').attr('data-field', 'failed'); v.append('span').text(' failed · '); v.append('span').attr('class', 'fr').attr('data-field', 'failure_rate'); c.append('div').attr('class', 'b').append('i');
+    return c;
+  });
+  r.order();
+  r.attr('data-source', 'table').attr('data-where', (x) => 'key=' + encodeURIComponent(x.key));
+  r.select('.nn').text((x) => x.name);
+  r.select('small').text((x) => x.channel + ' · ' + (x.type === 'Journey' ? x.category : 'Broadcast'));
+  r.selectAll('.fc, .fr').attr('data-source', 'table').attr('data-where', function () { return 'key=' + encodeURIComponent(d3.select(this.closest('.wx-toprow')).datum().key); });
+  r.select('.fc').text((x) => WX.int(x.failed));
+  r.select('.fr').text((x) => WX.pct(x.failure_rate));
+  r.select('.b i').style('width', (x) => (x.failed / max) * 100 + '%');
+});
+
+/* Ledger */
+const WX_FUNNELS = ['TOF', 'MOF', 'BOF', 'No tag'];
+dash.draw('fchips', (el) => {
+  const d = dash.data('table'), det = dash.data('detail');
+  el.replaceChildren();
+  if (d.status !== 'ok') return;
+  if (det.status === 'ok' && det.data.length && !det.data[0].funnel) {
+    const e = document.createElement('span'); e.className = 'wx-fchip-note wx-err'; e.textContent = 'Funnel tags could not be loaded from GA4 right now.'; el.append(e); return;
+  }
+  const lab = document.createElement('span'); lab.className = 'wx-fl'; lab.textContent = 'Funnel tag'; el.append(lab);
+  const tot = {}; WX_FUNNELS.forEach((f) => { tot[f] = {rows: 0, sent: 0}; });
+  d.data.forEach((r) => { if (tot[r.funnel]) { tot[r.funnel].rows++; tot[r.funnel].sent += r.sent; } });
+  const all = d.data.reduce((a, r) => a + r.sent, 0);
+  [''].concat(WX_FUNNELS).forEach((f) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'wx-btn' + (WXstate.funnel === f ? ' on' : '') + (f === 'No tag' ? ' wx-fchip-blank' : '');
+    const t = f ? tot[f] : {rows: d.data.length, sent: all};
+    b.textContent = (f || 'All') + ' · ' + WX.int(t.rows) + ' rows · ' + WX.compact(t.sent) + ' sent' + (f && all ? ' (' + WX.pct(t.sent / all) + ')' : '');
+    b.setAttribute('aria-pressed', String(WXstate.funnel === f));
+    b.addEventListener('click', () => { WXstate.funnel = f; WXstate.shown = 50; dash.draw('fchips'); dash.draw('rows'); dash.draw('rowcount'); });
+    el.append(b);
+  });
+});
+dash.draw('catchip', (el) => {
+  const p = dash.params(); el.replaceChildren();
+  if (!p.cat) return;
+  const s = document.createElement('span'); s.className = 'wx-tag cat'; s.textContent = 'Stage: ' + p.cat;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'wx-btn'; b.textContent = 'Clear stage';
+  b.addEventListener('click', () => dash.setParams({cat: ''}));
+  el.append(s, b);
+});
+function wxLedgerRows() {
+  const d = dash.data('table');
+  if (d.status !== 'ok') return null;
+  const q = WXstate.q, s = WXstate.sort;
+  let rows = d.data;
+  if (WXstate.funnel) rows = rows.filter((r) => r.funnel === WXstate.funnel);
+  if (q) rows = rows.filter((r) => (r.name + ' ' + r.category + ' ' + r.channel + ' ' + r.type + ' ' + r.funnel + ' ' + r.fstage).toLowerCase().includes(q));
+  rows = rows.slice().sort((a, b) => {
+    const A = a[s.key], B = b[s.key];
+    if (typeof A === 'number' || typeof B === 'number') return s.dir * ((A ?? -1) - (B ?? -1));
+    return s.dir * String(A).localeCompare(String(B));
+  });
+  return rows;
+}
+dash.draw('rows', (el) => {
+  const d = dash.data('table');
+  const msg = (t, err) => { el.replaceChildren(); const tr = el.insertRow(); const td = tr.insertCell(); td.colSpan = 13; td.className = 'l' + (err ? ' wx-err' : ''); td.style.color = err ? '' : 'var(--muted)'; td.textContent = t; };
+  if (d.status === 'error') return msg('The ledger failed to load.', true);
+  if (d.status !== 'ok') return msg(d.status === 'loading' ? 'Loading journeys and broadcasts…' : '—');
+  const rows = wxLedgerRows();
+  if (!rows.length) return msg('No journeys or broadcasts match this view.');
+  el.replaceChildren();
+  rows.slice(0, WXstate.shown).forEach((r) => {
+    const tr = el.insertRow(); tr.setAttribute('data-key', encodeURIComponent(r.key));
+    const cell = (cls) => { const td = tr.insertCell(); if (cls) td.className = cls; return td; };
+    const tag = (td, cls, txt, color) => { const s = document.createElement('span'); s.className = 'wx-tag ' + cls; s.textContent = txt; if (color) s.style.color = color; td.append(s); };
+    tag(cell('l'), r.type === 'Journey' ? 'j' : 'b', r.type);
+    tag(cell('l'), r.category === 'Not Defined' ? 'nd' : 'cat', r.category);
+    const fc = cell('l');
+    if (r.funnel) { tag(fc, r.funnel === 'No tag' ? 'nd' : 'fn', r.funnel); if (r.ftag_by === 'Same journey') fc.title = 'Tag taken from another message in the same journey'; } else fc.textContent = '—';
+    const sc = cell('l');
+    if (r.fstage) tag(sc, r.fstage === 'No stage' ? 'nd' : 'st-' + r.fstage, r.fstage); else sc.textContent = '—';
+    cell('l nm').textContent = r.name;
+    tag(cell('l'), 'ch', r.channel, WX.chColor[r.channel]);
+    cell().textContent = WX.int(r.sent);
+    cell().textContent = WX.int(r.delivered);
+    cell('f').textContent = WX.int(r.failed);
+    const fr = cell(); const w = document.createElement('span'); w.className = 'wx-fr';
+    const lab = document.createElement('span'); lab.textContent = WX.pct(r.failure_rate);
+    const bar = document.createElement('i'); const fill = document.createElement('b'); fill.style.width = Math.min(100, (r.failure_rate || 0) * 100) + '%'; bar.append(fill);
+    w.append(lab, bar); fr.append(w);
+    cell().textContent = r.channel === 'SMS' ? 'n/a' : WX.int(r.opened);
+    cell().textContent = WX.int(r.clicked);
+    cell().textContent = WX.niceShort(WX.pd(r.last_date)) + ' ' + r.last_date.slice(2, 4);
+  });
+});
+dash.draw('rowcount', (el) => {
+  const rows = wxLedgerRows();
+  el.textContent = rows ? 'Showing ' + Math.min(WXstate.shown, rows.length).toLocaleString('en-IN') + ' of ' + rows.length.toLocaleString('en-IN') + ' rows' : '—';
+  document.querySelectorAll('#f-more').forEach((b) => { b.hidden = !rows || rows.length <= WXstate.shown; });
+});
+
+/* ---------- TOF / MOF / BOF tabs ---------- */
+window.WXfstate = {sort: {key: 'sent', dir: -1}, stage: '', q: ''};
+const WXF = {
+  tof: {code: 'TOF', long: 'Top of funnel'},
+  mof: {code: 'MOF', long: 'Middle of funnel'},
+  bof: {code: 'BOF', long: 'Bottom of funnel'},
+  notag: {code: 'No tag', long: 'Links without a TOF, MOF or BOF tag'},
+  stages: ['Pre', 'Transit', 'Post'],
+  stageColor: {Pre: 'var(--c-email)', Transit: 'var(--c-push)', Post: 'var(--good)', 'No stage': 'var(--taupe)'},
+};
+const wxFView = () => WXF[dash.params().view] || null;
+
+dash.calc('frows', {
+  title: 'Funnel messages',
+  description: 'WebEngage messages whose link carries the open tab funnel tag (TOF, MOF or BOF), with their GA4 visits, after the type, channel and test filters.',
+  inputs: ['funnel'],
+  fn: (rows) => {
+    const p = dash.params(), v = wxFView(); if (!v) return [];
+    return rows.filter((r) => r.funnel === v.code && (p.type === 'all' || r.type === p.type) && (p.channel === 'all' || !r.channel || r.channel === p.channel) && !(p.hidetest && r.is_test))
+      .map((r) => {
+        const sent = +r.sent || 0, delivered = +r.delivered || 0, failed = Math.max(sent - delivered, 0);
+        return Object.assign({}, r, {key: (r.experiment_id || r.campaign) + '|' + r.channel, sent, delivered, failed, failure_rate: sent ? failed / sent : null,
+          clicked: +r.clicked || 0, sessions: +r.sessions || 0, atc: +r.atc || 0, purchases: +r.purchases || 0, revenue: +r.revenue || 0});
+      });
+  },
+});
+function wxFSum(rows) {
+  const t = {sent: 0, delivered: 0, opened: 0, clicked: 0, sessions: 0, users: 0, atc: 0, purchases: 0, revenue: 0};
+  rows.forEach((r) => Object.keys(t).forEach((k) => { t[k] += +r[k] || 0; }));
+  t.failed = Math.max(t.sent - t.delivered, 0);
+  t.failure_rate = t.sent ? t.failed / t.sent : null;
+  t.delivery_rate = t.sent ? Math.min(t.delivered / t.sent, 1) : null;
+  t.ctr = t.delivered ? t.clicked / t.delivered : null;
+  const sentRows = rows.filter((r) => r.sent > 0);
+  t.msgs = sentRows.length; t.journeys = new Set(sentRows.map((r) => r.name)).size;
+  t.subs = [...new Set(rows.map((r) => r.sub_tag).filter(Boolean))].sort();
+  return t;
+}
+dash.calc('fkpi', {title: 'Funnel totals', description: 'Totals of the funnel messages for the open tab.', inputs: ['frows'], fn: (rows) => [wxFSum(rows)]});
+dash.calc('fstages', {
+  title: 'Funnel stages',
+  description: 'Funnel messages grouped by the Pre, Transit or Post stage in their link tag.',
+  inputs: ['frows'],
+  fn: (rows) => {
+    const names = WXF.stages.concat(rows.some((r) => r.stage === 'No stage') ? ['No stage'] : []);
+    return names.map((s) => Object.assign({stage: s}, wxFSum(rows.filter((r) => r.stage === s))));
+  },
+});
+
+function wxFStatus(el) {
+  const d = dash.data('funnel');
+  if (d.status !== 'loading') el.classList.remove('dash-skeleton');
+  return d.status;
+}
+dash.draw('f-title', (el) => { const v = wxFView(); el.textContent = v ? v.code + ' · ' + v.long : '—'; });
+dash.draw('f-intro', (el) => {
+  const v = wxFView(); if (!v) return;
+  const k = dash.data('fkpi'), subs = k.status === 'ok' && k.data[0].subs.length ? ' Tags seen in this period: ' + k.data[0].subs.join(', ') + '.' : '';
+  if (v.code === 'No tag') { el.textContent = 'Every WebEngage message whose link has no TOF, MOF or BOF tag in utm_campaign. These are the blanks to fix in WebEngage. Pre, Transit or Post is shown when the link has only a stage word.'; return; }
+  el.textContent = 'Every WebEngage message whose link carries the ' + v.code.toLowerCase() + ' tag in utm_campaign, with what happened on the site after the click (GA4). Rows with stage "No stage" have a funnel tag but no Pre, Transit or Post.' + subs;
+});
+dash.draw('fk', (el) => {
+  const st = wxFStatus(el), f = el.dataset.k;
+  if (st !== 'ok') { el.textContent = st === 'error' ? '!' : ''; return; }
+  const t = dash.data('fkpi').data[0];
+  el.textContent = f === 'msgs' ? WX.int(t.msgs) + ' · ' + WX.int(t.journeys) : WX.int(t[f]);
+});
+dash.draw('fk-sub', (el) => {
+  const k = dash.data('fkpi'); if (k.status !== 'ok') { el.textContent = ''; return; }
+  const t = k.data[0], f = el.dataset.k, rate = (a, b) => (b ? WX.pct(a / b) : '—');
+  el.textContent = {
+    sent: 'Fail rate ' + WX.pct(t.failure_rate),
+    delivered: WX.pct(t.delivery_rate) + ' of sent',
+    failed: 'Sent − delivered',
+    clicked: 'CTR ' + WX.pct(t.ctr) + ' of delivered',
+    sessions: WX.int(t.users) + ' users',
+    atc: rate(t.atc, t.sessions) + ' per visit',
+    purchases: t.revenue ? '₹' + WX.compact(t.revenue) + ' in the same visit' : 'in the same visit',
+  }[f] || '';
+});
+
+dash.draw('f-stages', (el) => {
+  const d = dash.data('fstages'), fd = dash.data('funnel');
+  if (d.status !== 'ok') {
+    el.replaceChildren(); const e = document.createElement('div'); e.className = 'wx-empty' + (d.status === 'error' ? ' wx-err' : '');
+    e.textContent = d.status === 'error' ? 'Funnel numbers failed to load: ' + (fd.message || '') : 'Loading WebEngage sends and GA4 visits…'; e.style.gridColumn = '1/-1'; el.append(e); return;
+  }
+  el.replaceChildren();
+  el.style.gridTemplateColumns = d.data.length > 3 ? 'repeat(auto-fit,minmax(240px,1fr))' : '';
+  d.data.forEach((s) => {
+    const empty = !s.sent && !s.sessions, on = WXfstate.stage === s.stage;
+    const c = document.createElement('div');
+    c.className = 'wx-card' + (empty ? ' empty' : '') + (on ? ' on' : '') + (WXfstate.stage && !on ? ' dim' : '');
+    c.style.setProperty('--cc', WXF.stageColor[s.stage] || 'var(--taupe)');
+    const h = document.createElement('h3'); const dot = document.createElement('i'); dot.className = 'wx-dot'; h.append(dot, document.createTextNode(s.stage)); c.append(h);
+    if (empty) {
+      const n = document.createElement('div'); n.className = 'none'; n.textContent = 'No message with a ' + s.stage.toLowerCase() + ' tag in this period.'; c.append(n);
+    } else {
+      c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-pressed', String(on));
+      const dl = document.createElement('dl'); dl.className = 'wx-rows';
+      [['Messages', WX.int(s.msgs)], ['Sent', WX.int(s.sent)], ['Delivered', WX.int(s.delivered)], ['Failed', WX.int(s.failed), 'f'], ['Clicked', WX.int(s.clicked)], ['Site visits', WX.int(s.sessions)], ['Add to cart', WX.int(s.atc)], ['Purchases', WX.int(s.purchases)]].forEach(([a, b, cls]) => {
+        const dt = document.createElement('dt'); dt.textContent = a; const dd = document.createElement('dd'); dd.textContent = b; if (cls) dd.className = cls; dl.append(dt, dd);
+      });
+      c.append(dl);
+      const bar = document.createElement('div'); bar.className = 'wx-bar';
+      const bd = document.createElement('i'); bd.style.background = '#C7A9A3'; bd.style.width = (s.sent ? Math.min(s.delivered / s.sent, 1) * 100 : 0) + '%';
+      const bf = document.createElement('i'); bf.style.background = '#C0392B'; bf.style.width = (s.sent ? s.failed / s.sent * 100 : 0) + '%';
+      bar.append(bd, bf); c.append(bar);
+      const foot = document.createElement('div'); foot.className = 'foot';
+      foot.textContent = 'Fail ' + WX.pct(s.failure_rate) + ' · CTR ' + WX.pct(s.ctr); c.append(foot);
+      if (s.subs.length) { const sb = document.createElement('div'); sb.className = 'subs'; s.subs.forEach((x) => { const t = document.createElement('span'); t.className = 'wx-tag cat'; t.textContent = x; sb.append(t); }); c.append(sb); }
+      const pick = () => { WXfstate.stage = on ? '' : s.stage; dash.setParams({}); };
+      c.addEventListener('click', pick);
+      c.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } });
+    }
+    el.append(c);
+  });
+});
+
+function wxFTableRows() {
+  const d = dash.data('frows'); if (d.status !== 'ok') return null;
+  const q = WXfstate.q, s = WXfstate.sort;
+  const rows = d.data.filter((r) => (!WXfstate.stage || r.stage === WXfstate.stage) &&
+    (!q || [r.name, r.campaign, r.sub_tag, r.stage, r.channel, r.experiment_id].join(' ').toLowerCase().includes(q)));
+  const txt = ['stage', 'sub_tag', 'name', 'campaign', 'channel', 'match'].includes(s.key);
+  return rows.sort((a, b) => {
+    const x = a[s.key], y = b[s.key];
+    if (txt) return s.dir * String(x || '').localeCompare(String(y || ''));
+    return s.dir * ((x == null ? -1 : x) - (y == null ? -1 : y));
+  });
+}
+dash.draw('f-rows', (el) => {
+  const rows = wxFTableRows(), st = dash.data('funnel').status;
+  el.replaceChildren();
+  if (!rows || !rows.length) {
+    const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 13; td.className = 'l';
+    td.style.cssText = 'text-align:center;color:var(--muted);padding:28px';
+    td.textContent = st === 'loading' ? 'Loading…' : st === 'error' ? 'Could not load the funnel data.' : 'No message in this funnel for the selected period and filters.';
+    tr.append(td); el.append(tr); return;
+  }
+  rows.slice(0, 300).forEach((r) => {
+    const tr = document.createElement('tr');
+    const cell = (cls) => { const td = document.createElement('td'); if (cls) td.className = cls; tr.append(td); return td; };
+    const tag = (td, cls, text) => { const t = document.createElement('span'); t.className = 'wx-tag ' + cls; t.textContent = text; td.append(t); };
+    tag(cell('l'), 'st-' + r.stage.replace(' ', ''), r.stage);
+    cell('l').textContent = r.sub_tag || '—';
+    cell('l nm').textContent = r.name;
+    const m = cell('l nm'); m.textContent = r.campaign; m.title = r.experiment_id ? 'experiment_id ' + r.experiment_id : '';
+    const ch = cell('l'); if (r.channel) { const t = document.createElement('span'); t.className = 'wx-tag ch'; t.style.color = WX.chColor[r.channel] || 'var(--ink-2)'; t.textContent = r.channel; ch.append(t); } else ch.textContent = '—';
+    cell().textContent = WX.int(r.sent);
+    cell().textContent = WX.int(r.delivered);
+    cell(r.failure_rate > 0.2 ? 'f' : '').textContent = WX.pct(r.failure_rate);
+    cell().textContent = WX.int(r.clicked);
+    cell().textContent = WX.int(r.sessions);
+    cell().textContent = WX.int(r.atc);
+    cell().textContent = WX.int(r.purchases);
+    tag(cell('l'), r.match === 'Exact' ? 'm-exact' : r.match === 'Same journey' ? 'm-journey' : r.match === 'No tag' ? 'nd' : 'm-visits', r.match);
+    el.append(tr);
+  });
+});
+dash.draw('f-count', (el) => {
+  const rows = wxFTableRows();
+  el.textContent = rows ? (rows.length > 300 ? 'Showing 300 of ' : 'Showing ') + rows.length.toLocaleString('en-IN') + ' rows' + (WXfstate.stage ? ' · stage ' + WXfstate.stage : '') : '—';
+});
+dash.draw('f-stagechip', (el) => {
+  el.replaceChildren(); if (!WXfstate.stage) return;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'wx-btn on'; b.textContent = 'Stage: ' + WXfstate.stage + ' ✕';
+  b.addEventListener('click', () => { WXfstate.stage = ''; dash.setParams({}); }); el.append(b);
+});
+dash.draw('f-cov', (el) => {
+  const d = dash.data('funnel'); if (d.status !== 'ok') { el.textContent = ''; return; }
+  const p = dash.params(), blank = d.data.filter((r) => r.funnel === 'No tag' && r.sent > 0 && (p.type === 'all' || r.type === p.type) && !(p.hidetest && r.is_test));
+  const sent = blank.reduce((a, r) => a + (+r.sent || 0), 0);
+  el.textContent = '"Tag found by": Exact = GA4 has seen this exact message (experiment_id) in a tagged link. Same journey = this message had no tagged visit yet, so it takes the tag of the busiest tagged message in the same journey. Visits only = visits in this period from a link whose message sent nothing in it. No tag = no TOF, MOF or BOF in any GA4 link of this message or its journey. '
+    + (blank.length ? WX.int(blank.length) + ' messages (' + WX.int(sent) + ' sends) in this period have no funnel tag; see the No tag tab.' : '');
+});
+
+document.querySelectorAll('#f-fsearch').forEach((el) => el.addEventListener('input', () => { WXfstate.q = el.value.trim().toLowerCase(); dash.draw('f-rows'); dash.draw('f-count'); }));
+document.querySelectorAll('#ftable th[data-fsort]').forEach((th) => th.addEventListener('click', () => {
+  const k = th.dataset.fsort, s = WXfstate.sort;
+  if (s.key === k) s.dir *= -1; else { s.key = k; s.dir = ['stage', 'sub_tag', 'name', 'campaign', 'channel', 'match'].includes(k) ? 1 : -1; }
+  document.querySelectorAll('#ftable th[data-fsort]').forEach((h) => h.setAttribute('aria-sort', h.dataset.fsort === s.key ? (s.dir < 0 ? 'descending' : 'ascending') : 'none'));
+  dash.draw('f-rows');
+}));
+</script>
+
+</div>
+<script src="/static/lucira-doc-panel.js?v=1" data-doc="/static/doc.html" defer></script>
+</body>
+</html>
