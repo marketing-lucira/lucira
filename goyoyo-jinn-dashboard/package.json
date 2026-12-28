@@ -1,0 +1,16 @@
+{
+  "name": "goyoyo-jinn",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GOYOYO JINN: login-protected walk-in loss dashboard for Goyoyo and Jinn stores, reading lucirajewelry-prod BigQuery.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@google-cloud/bigquery": "^7.9.0"
+  }
+}
