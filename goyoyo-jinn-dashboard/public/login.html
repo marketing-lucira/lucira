@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>GOYOYO JINN · sign in</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e6ecdc;color:#2b2f25;font:16px/1.5 Inter,system-ui,sans-serif;padding:16px}
+form{background:#fbfcf8;border:1px solid #d4dcc5;border-radius:14px;padding:32px 28px;width:min(100%,380px);box-shadow:0 6px 24px -12px rgba(43,47,37,.3)}
+h1{font-family:'Source Serif 4',Georgia,serif;font-weight:400;font-size:28px;line-height:1.15;margin:0 0 6px}
+p{margin:0 0 20px;color:#6b705f;font-size:14px}
+label{display:block;font-size:14px;font-weight:500;margin-bottom:6px}
+input{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid #cbd3bb;border-radius:8px;background:#fff;color:#2b2f25}
+input:focus-visible,button:focus-visible{outline:2px solid #5f6b52;outline-offset:2px}
+button{margin-top:16px;width:100%;min-height:44px;font:inherit;font-weight:600;border:0;border-radius:8px;background:#5f6b52;color:#fff;cursor:pointer}
+.err{color:#b5483c;font-weight:500;margin:12px 0 0}
+</style>
+</head>
+<body>
+<form method="post" action="/login">
+  <h1>GOYOYO JINN</h1>
+  <p>Why walk-ins leave without buying, for Lucira’s Goyoyo and Jinn stores.</p>
+  <label for="id">ID</label>
+  <input id="id" name="id" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+  <label for="password" style="margin-top:14px">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <button type="submit">Open dashboard</button>
+  <!--MSG-->
+</form>
+</body>
+</html>
